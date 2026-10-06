@@ -1,0 +1,22 @@
+<h2>Checkout</h2>
+<div class="panel">
+  {{#each items}}<div class="line"><span class="grow">{{name}} × {{qty}}</span><span>{{line price_cents qty}}</span></div>{{/each}}
+  <div class="line muted"><span class="grow">Subtotal</span><span>{{money subtotal}}</span></div>
+  <div class="line muted"><span class="grow">ITBIS (18%)</span><span>{{money tax}}</span></div>
+  <div class="line muted"><span class="grow">Shipping</span><span>{{money shipping}}</span></div>
+  <div class="line total"><span class="grow">Total</span><strong>{{money total}}</strong></div>
+</div>
+<form id="ship" class="panel">
+  <h3>Delivery address</h3>
+  <label>Full name<input name="name" value="{{me.name}}" required maxlength="80" autocomplete="name"></label>
+  <label>Phone<input name="phone" value="{{me.phone}}" type="tel" required maxlength="30" autocomplete="tel"></label>
+  <label>Address<input name="address" value="{{me.address}}" required maxlength="200" autocomplete="street-address" placeholder="Street, number, sector"></label>
+  <label>City<input name="city" value="{{me.city}}" required maxlength="80" autocomplete="address-level2"></label>
+  <label>Province<input name="province" value="{{me.province}}" required maxlength="80" autocomplete="address-level1"></label>
+</form>
+<p class="muted">PayPal can't charge in pesos, so you'll pay <strong>{{usd usd}}</strong> (at RD$ {{rate rate}} per US$1).</p>
+<div id="paypal" class="paybox"></div>
+{{#if clientId}}
+<script src="https://www.paypal.com/sdk/js?client-id={{clientId}}&currency=USD"></script>
+<script src="/js/checkout.js"></script>
+{{else}}<p class="err">PayPal is not configured. Add PAYPAL_CLIENT_ID and PAYPAL_SECRET to .env, then restart the server.</p>{{/if}}

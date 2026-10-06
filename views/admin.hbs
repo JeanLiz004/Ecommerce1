@@ -1,0 +1,34 @@
+<h2>Admin</h2>
+{{#if error}}<p class="err">Check the fields: name, description, a price above 0 and stock of 0 or more.</p>{{/if}}
+<h3>Add a product</h3>
+<form method="post" action="/admin/products" class="panel pform">
+  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+  <input name="emoji" value="📦" aria-label="Emoji"><input name="name" placeholder="Name" required>
+  <input name="description" placeholder="Description" required>
+  <input name="price" type="number" step="0.01" min="0.01" placeholder="Price (RD$)" required>
+  <input name="stock" type="number" min="0" value="100" aria-label="Stock"><button class="btn sm">Add product</button>
+</form>
+<h3>Products</h3>
+{{#each products}}
+<form method="post" action="/admin/products/{{id}}" class="panel pform">
+  <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+  <input name="emoji" value="{{emoji}}" aria-label="Emoji"><input name="name" value="{{name}}" required>
+  <input name="description" value="{{description}}" required>
+  <input name="price" type="number" step="0.01" min="0.01" value="{{price}}" aria-label="Price in RD$" required>
+  <input name="stock" type="number" min="0" value="{{stock}}" aria-label="Stock"><button class="btn sm">Save</button>
+</form>
+{{/each}}
+<h3>Recent paid orders</h3>
+{{#each orders}}
+<div class="panel">
+  <div class="line"><span class="grow">#{{id}} · {{email}} · {{date created_at}}</span><strong>{{money total_cents}} <span class="muted">({{usd usd_cents}})</span></strong></div>
+  <div class="muted">Ship to: {{ship_name}}, {{ship_phone}} · {{ship_address}}, {{ship_city}}, {{ship_province}}</div>
+  <form method="post" action="/admin/orders/{{id}}" class="oform">
+    <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+    <select name="fulfillment" aria-label="Status">{{#each opts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{l}}</option>{{/each}}</select>
+    <input type="date" name="eta" value="{{eta_date}}" aria-label="Estimated delivery">
+    <input name="note" value="{{note}}" maxlength="200" placeholder="Note for the customer (optional)">
+    <button class="btn sm">Update</button>
+  </form>
+</div>
+{{else}}<p class="muted">No paid orders yet.</p>{{/each}}

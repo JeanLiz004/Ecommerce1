@@ -1,0 +1,6 @@
+<h2>Your orders</h2>
+{{#if paid}}<p class="ok">Payment received. Thank you!</p>{{/if}}
+{{#each orders}}
+<div class="panel"><div class="line"><strong class="grow">Order #{{id}} · {{date created_at}} <span class="badge">{{stage}}</span></strong><a href="/orders/{{id}}">Track order</a><strong>{{money total_cents}} <span class="muted">({{usd usd_cents}})</span></strong></div>
+{{#each items}}<div class="line muted">{{name}} × {{qty}}</div>{{/each}}</div>
+{{else}}<p class="muted">No orders yet.</p>{{/each}}

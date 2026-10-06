@@ -1,0 +1,14 @@
+<p><a href="/orders">All orders</a></p>
+<h2>Order #{{o.id}}</h2>
+<div class="panel">
+  <ol class="steps">{{#each steps}}<li class="{{state}}"><span class="dot"></span>{{label}}</li>{{/each}}</ol>
+  {{#if o.eta_date}}<p><strong>Estimated delivery:</strong> {{day o.eta_date}}</p>{{/if}}
+  {{#if o.note}}<p>Note from the store: {{o.note}}</p>{{/if}}
+</div>
+<div class="panel">
+  {{#each items}}<div class="line"><span class="grow">{{name}} × {{qty}}</span><span>{{line price_cents qty}}</span></div>{{/each}}
+  <div class="line total"><span class="grow">Total</span><strong>{{money o.total_cents}}</strong></div>
+  <div class="line muted"><span class="grow">Paid via PayPal</span><span>{{usd o.usd_cents}}</span></div>
+  <div class="line muted"><span class="grow">Delivering to</span><span>{{o.ship_name}}, {{o.ship_address}}, {{o.ship_city}}, {{o.ship_province}}</span></div>
+</div>
+{{#if mapUrl}}<div class="panel"><p class="muted">Approximate delivery area</p><iframe class="map" src="{{mapUrl}}" title="Delivery area map" loading="lazy"></iframe></div>{{/if}}
