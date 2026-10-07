@@ -1,34 +1,45 @@
 <h2>Admin</h2>
-{{#if error}}<p class="err">Check the fields: name, description, a price above 0 and stock of 0 or more.</p>{{/if}}
+{{#if error}}<p class="err">{{#if (eq error "refund")}}PayPal did not accept the refund. The reason is in the server log.{{else}}Check the fields: name, description, price above 0, stock of 0 or more, and an image that is a JPG, PNG or WebP under 2 MB.{{/if}}</p>{{/if}}
 <h3>Add a product</h3>
-<form method="post" action="/admin/products" class="panel pform">
-  <input type="hidden" name="_csrf" value="{{csrfToken}}">
-  <input name="emoji" value="📦" aria-label="Emoji"><input name="name" placeholder="Name" required>
+<form method="post" action="/admin/products?_csrf={{csrfToken}}" enctype="multipart/form-data" class="panel pform">
+  <input name="emoji" value="📦" aria-label="Emoji" class="s"><input name="name" placeholder="Name" required>
   <input name="description" placeholder="Description" required>
+  <input name="category" placeholder="Category" value="General" aria-label="Category">
   <input name="price" type="number" step="0.01" min="0.01" placeholder="Price (RD$)" required>
-  <input name="stock" type="number" min="0" value="100" aria-label="Stock"><button class="btn sm">Add product</button>
+  <input name="stock" type="number" min="0" value="100" aria-label="Stock" class="s">
+  <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Photo"><button class="btn sm">Add product</button>
 </form>
 <h3>Products</h3>
 {{#each products}}
-<form method="post" action="/admin/products/{{id}}" class="panel pform">
-  <input type="hidden" name="_csrf" value="{{../csrfToken}}">
-  <input name="emoji" value="{{emoji}}" aria-label="Emoji"><input name="name" value="{{name}}" required>
+<form method="post" action="/admin/products/{{id}}?_csrf={{../csrfToken}}" enctype="multipart/form-data" class="panel pform">
+  <input name="emoji" value="{{emoji}}" aria-label="Emoji" class="s"><input name="name" value="{{name}}" required>
   <input name="description" value="{{description}}" required>
+  <input name="category" value="{{category}}" aria-label="Category">
   <input name="price" type="number" step="0.01" min="0.01" value="{{price}}" aria-label="Price in RD$" required>
-  <input name="stock" type="number" min="0" value="{{stock}}" aria-label="Stock"><button class="btn sm">Save</button>
+  <input name="stock" type="number" min="0" value="{{stock}}" aria-label="Stock" class="s">
+  <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Replace photo"><button class="btn sm">Save</button>
 </form>
 {{/each}}
-<h3>Recent paid orders</h3>
+<h3>Recent orders</h3>
 {{#each orders}}
 <div class="panel">
-  <div class="line"><span class="grow">#{{id}} · {{email}} · {{date created_at}}</span><strong>{{money total_cents}} <span class="muted">({{usd usd_cents}})</span></strong></div>
+  <div class="line"><span class="grow">#{{id}} · {{email}} · {{date created_at}} {{#if refunded}}<span class="badge">Refunded</span>{{/if}}</span><strong>{{money total_cents}} <span class="muted">({{usd usd_cents}})</span></strong></div>
   <div class="muted">Ship to: {{ship_name}}, {{ship_phone}} · {{ship_address}}, {{ship_city}}, {{ship_province}}</div>
   <form method="post" action="/admin/orders/{{id}}" class="oform">
     <input type="hidden" name="_csrf" value="{{../csrfToken}}">
     <select name="fulfillment" aria-label="Status">{{#each opts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{l}}</option>{{/each}}</select>
     <input type="date" name="eta" value="{{eta_date}}" aria-label="Estimated delivery">
-    <input name="note" value="{{note}}" maxlength="200" placeholder="Note for the customer (optional)">
+    <input name="carrier" value="{{carrier}}" maxlength="40" placeholder="Carrier (optional)">
+    <input name="tracking" value="{{tracking}}" maxlength="80" placeholder="Tracking number (optional)">
+    <input name="note" value="{{note}}" maxlength="200" placeholder="Note for the customer (optional)" class="wide">
     <button class="btn sm">Update</button>
   </form>
+  {{#if canRefund}}
+  <form method="post" action="/admin/orders/{{id}}/refund" class="rform">
+    <input type="hidden" name="_csrf" value="{{../csrfToken}}">
+    <label class="inline"><input type="checkbox" name="confirm" value="1" required> Refund this order in full via PayPal</label>
+    <button class="btn sm danger">Refund</button>
+  </form>
+  {{/if}}
 </div>
 {{else}}<p class="muted">No paid orders yet.</p>{{/each}}

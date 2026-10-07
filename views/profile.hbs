@@ -1,5 +1,5 @@
 <h2>My profile</h2>
-{{#if ok}}<p class="ok">{{#if (eq ok "2")}}Password updated.{{else}}Profile saved.{{/if}}</p>{{/if}}
+{{#if ok}}<p class="ok">{{#if (eq ok "2")}}Password updated.{{else if (eq ok "3")}}If that address is available, we sent a confirmation link to it. Your current email stays active until you confirm.{{else}}Profile saved.{{/if}}</p>{{/if}}
 <form method="post" action="/profile" class="panel">
   <input type="hidden" name="_csrf" value="{{csrfToken}}">
   <h3>Personal information</h3>
@@ -21,4 +21,13 @@
   <label>Current password<input type="password" name="current" required autocomplete="current-password"></label>
   <label>New password<input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
   <button class="btn">Update password</button>
+</form>
+<form method="post" action="/profile/email" class="panel">
+  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+  <h3>Change email</h3>
+  {{#if me.new_email}}<p class="muted">Waiting for confirmation: {{me.new_email}}</p>{{/if}}
+  {{#if emailError}}<p class="err">{{emailError}}</p>{{/if}}
+  <label>New email<input type="email" name="email" required autocomplete="email"></label>
+  <label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
+  <button class="btn">Send confirmation link</button>
 </form>

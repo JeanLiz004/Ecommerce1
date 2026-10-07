@@ -1,5 +1,5 @@
 <div class="detail">
-  <div class="thumb big">{{p.emoji}}</div>
+  <div class="thumb big">{{#if p.image}}<img src="{{p.image}}" alt="{{p.name}}">{{else}}{{p.emoji}}{{/if}}</div>
   <div>
     <h1>{{p.name}}</h1>
     <p class="muted">{{p.description}}</p>

@@ -10,19 +10,18 @@ app.engine('hbs', engine({ extname: '.hbs', helpers: {
   money: c => 'RD$ ' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   line: (c, q) => 'RD$ ' + (c * q / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
   day: d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }),
-  eq: (a, b) => a === b,
+  eq: (a, b) => a === b, enc: s => encodeURIComponent(s),
   usd: c => 'US$ ' + (c / 100).toFixed(2), rate: n => Number(n).toFixed(2),
   date: d => new Date(d).toLocaleDateString('en-US', { dateStyle: 'medium' })
 }}));
 app.set('view engine', 'hbs'); app.set('views', path.join(__dirname, 'views'));
 app.disable('x-powered-by'); if (prod) app.set('trust proxy', 1);
 
-
 app.use(helmet({ referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' }, contentSecurityPolicy: { directives: {
   defaultSrc: ["'self'"], scriptSrc: ["'self'", 'https://*.paypal.com'],
   frameSrc: ['https://*.paypal.com', 'https://www.openstreetmap.org'], connectSrc: ["'self'", 'https://*.paypal.com'],
   styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'], fontSrc: ['https://fonts.gstatic.com'],
-  imgSrc: ["'self'", 'data:', 'https://*.paypalobjects.com'], formAction: ["'self'"]
+  imgSrc: ["'self'", 'data:', 'https://*.paypalobjects.com'], formAction: ["'self'", 'https://*.paypal.com']
 }}}));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
@@ -35,7 +34,7 @@ app.use((req, res, next) => {
   if (!t) { t = crypto.randomBytes(24).toString('hex'); res.cookie('csrf', t, { httpOnly: true, sameSite: 'strict', secure: prod }); }
   res.locals.csrfToken = t;
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-    const s = String((req.body && req.body._csrf) || req.get('x-csrf-token') || '');
+    const s = String((req.body && req.body._csrf) || req.query._csrf || req.get('x-csrf-token') || '');
     if (s.length !== t.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(t)))
       return res.status(403).render('message', { title: 'Request blocked', msg: 'Your session token was invalid. Reload the page and try again.' });
   }

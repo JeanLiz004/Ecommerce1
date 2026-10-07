@@ -52,6 +52,34 @@ r.post('/login', limiter, async (req, res, next) => {
 });
 r.post('/logout', (req, res) => { res.clearCookie('token'); res.redirect('/'); });
 
+r.get('/resend', (q, s) => s.render('resend', { title: 'Resend verification' }));
+r.post('/resend', limiter, async (req, res, next) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const token = crypto.randomBytes(32).toString('hex');
+    const [u] = await db.query('UPDATE users SET verify_token=?, verify_expires=DATE_ADD(NOW(),INTERVAL 24 HOUR) WHERE email=? AND verified=0', [sha(token), email]);
+    if (u.affectedRows) {
+      const link = `${process.env.BASE_URL}/verify/${token}`;
+      try { await sendMail(email, 'Verify your email', `<p><a href="${link}">Verify your email</a>. The link expires in 24 hours.</p>`); }
+      catch (e) { console.error('Email failed:', e.message); }
+      if (process.env.NODE_ENV !== 'production') console.log('Verify link:', link);
+    }
+    res.render('message', { title: 'Check your inbox', msg: 'If that account still needs verification, a new link is on its way.' });
+  } catch (e) { next(e); }
+});
+
+r.get('/confirm-email/:token', async (req, res, next) => {
+  try {
+    const [[u]] = await db.query('SELECT id,email,new_email FROM users WHERE email_token=? AND email_expires>NOW()', [sha(req.params.token)]);
+    if (!u) return res.render('message', { title: 'Link expired', msg: 'This confirmation link is invalid or has expired.' });
+    try { await db.query('UPDATE users SET email=?, new_email=NULL, email_token=NULL, email_expires=NULL WHERE id=?', [u.new_email, u.id]); }
+    catch (e) { if (e.code === 'ER_DUP_ENTRY') return res.render('message', { title: 'Email unavailable', msg: 'That address is already in use.' }); throw e; }
+    try { await sendMail(u.email, 'Your email was changed', `<p>The email on your Northlight account was changed to ${esc(u.new_email)}. If this wasn't you, contact us right away.</p>`); }
+    catch (e) { console.error('Email failed:', e.message); }
+    res.render('message', { title: 'Email updated', msg: 'Your new email address is active.', link: '/profile', linkText: 'Go to profile' });
+  } catch (e) { next(e); }
+});
+
 r.get('/forgot', (q, s) => s.render('forgot', { title: 'Reset password' }));
 r.post('/forgot', limiter, async (req, res, next) => {
   try {

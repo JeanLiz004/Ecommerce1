@@ -12,6 +12,9 @@ CREATE TABLE users (
   address VARCHAR(200) NOT NULL DEFAULT '',
   city VARCHAR(80) NOT NULL DEFAULT '',
   province VARCHAR(80) NOT NULL DEFAULT '',
+  new_email VARCHAR(190) NULL,
+  email_token CHAR(64) NULL,
+  email_expires DATETIME NULL,
   reset_token CHAR(64) NULL,
   reset_expires DATETIME NULL,
   is_admin TINYINT(1) NOT NULL DEFAULT 0,
@@ -23,7 +26,9 @@ CREATE TABLE products (
   description VARCHAR(255) NOT NULL,
   price_cents INT NOT NULL,
   emoji VARCHAR(8) NOT NULL,
-  stock INT NOT NULL DEFAULT 100
+  stock INT NOT NULL DEFAULT 100,
+  image VARCHAR(255) NULL,
+  category VARCHAR(40) NOT NULL DEFAULT 'General'
 );
 CREATE TABLE cart_items (
   user_id INT NOT NULL, product_id INT NOT NULL, qty INT NOT NULL DEFAULT 1,
@@ -40,7 +45,7 @@ CREATE TABLE orders (
   total_cents INT NOT NULL,   -- DOP centavos
   usd_cents INT NOT NULL,     -- amount actually charged by PayPal
   rate DECIMAL(10,4) NOT NULL, -- DOP per 1 USD used for this order
-  status ENUM('pending','paid','failed') NOT NULL DEFAULT 'pending',
+  status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
   paypal_order_id VARCHAR(40) UNIQUE,
   ship_name VARCHAR(80) NOT NULL DEFAULT '',
   ship_phone VARCHAR(30) NOT NULL DEFAULT '',
@@ -53,6 +58,9 @@ CREATE TABLE orders (
   lat DECIMAL(9,6) NULL,
   lng DECIMAL(9,6) NULL,
   paid_at DATETIME NULL,
+  tracking VARCHAR(80) NOT NULL DEFAULT '',
+  carrier VARCHAR(40) NOT NULL DEFAULT '',
+  capture_id VARCHAR(40) NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id)
 );
@@ -63,11 +71,11 @@ CREATE TABLE order_items (
   FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
 );
 -- Prices are DOP centavos (890000 = RD$ 8,900.00)
-INSERT INTO products (name, description, price_cents, emoji) VALUES
-('Ridge Field Jacket','Waxed cotton, water-resistant, four deep pockets.',890000,'🧥'),
-('Trail Lantern','Rechargeable, 40-hour runtime, warm light.',245000,'🏮'),
-('Pour-Over Set','Ceramic dripper, glass server and 100 filters.',280000,'☕'),
-('Canvas Daypack','18L, roll-top, padded laptop sleeve.',475000,'🎒'),
-('Merino Beanie','Soft, itch-free merino in a ribbed knit.',165000,'🧢'),
-('Steel Bottle 750ml','Insulated, keeps drinks cold 24 hours.',195000,'🍶');
+INSERT INTO products (name, description, price_cents, emoji, category) VALUES
+('Ridge Field Jacket','Waxed cotton, water-resistant, four deep pockets.',890000,'🧥','Clothing'),
+('Trail Lantern','Rechargeable, 40-hour runtime, warm light.',245000,'🏮','Outdoor'),
+('Pour-Over Set','Ceramic dripper, glass server and 100 filters.',280000,'☕','Kitchen'),
+('Canvas Daypack','18L, roll-top, padded laptop sleeve.',475000,'🎒','Bags'),
+('Merino Beanie','Soft, itch-free merino in a ribbed knit.',165000,'🧢','Clothing'),
+('Steel Bottle 750ml','Insulated, keeps drinks cold 24 hours.',195000,'🍶','Kitchen');
 -- Make yourself admin after registering:  UPDATE users SET is_admin=1 WHERE email='you@example.com';

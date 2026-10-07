@@ -2,10 +2,16 @@
   <h1>Gear that earns its place in your pack.</h1>
   <p>Six things we actually take outside. Free returns for 30 days.</p>
 </section>
+<form class="search" method="get" action="/">
+  <input name="q" value="{{q}}" placeholder="Search products" aria-label="Search products" maxlength="60">
+  {{#if cat}}<input type="hidden" name="cat" value="{{cat}}">{{/if}}
+  <button class="btn sm">Search</button>
+</form>
+<div class="chips"><a class="chip {{#unless cat}}on{{/unless}}" href="/">All</a>{{#each cats}}<a class="chip {{#if on}}on{{/if}}" href="/?cat={{enc name}}">{{name}}</a>{{/each}}</div>
 <section class="grid">
   {{#each products}}
   <article class="card">
-    <div class="thumb">{{emoji}}</div>
+    <div class="thumb">{{#if image}}<img src="{{image}}" alt="">{{else}}{{emoji}}{{/if}}</div>
     <h3><a class="plain" href="/product/{{id}}">{{name}}</a></h3>
     <p class="muted">{{description}}</p>
     <div class="row">
@@ -13,5 +19,5 @@
       <form method="post" action="/cart/add"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="product_id" value="{{id}}"><button class="btn sm">Add to cart</button></form>
     </div>
   </article>
-  {{/each}}
+  {{else}}<p class="muted">No products found.</p>{{/each}}
 </section>

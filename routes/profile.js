@@ -1,8 +1,9 @@
 const r = require('express').Router();
+const crypto = require('crypto'), { sendMail } = require('../config/mail');
 const bcrypt = require('bcrypt'), jwt = require('jsonwebtoken'), rateLimit = require('express-rate-limit');
 const db = require('../config/db'), { requireAuth } = require('../middleware/auth');
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
-const load = async id => (await db.query('SELECT name,email,phone,address,city,province FROM users WHERE id=?', [id]))[0][0];
+const load = async id => (await db.query('SELECT name,email,new_email,phone,address,city,province FROM users WHERE id=?', [id]))[0][0];
 const t = (b, k, n) => String(b[k] || '').trim().slice(0, n);
 
 r.get('/profile', requireAuth, async (req, res, next) => {
@@ -28,6 +29,26 @@ r.post('/profile/password', requireAuth, limiter, async (req, res, next) => {
     if (pw.length < 8 || pw.length > 72 || !/\d/.test(pw) || !/[a-zA-Z]/.test(pw)) return fail('Use 8–72 characters with letters and numbers.');
     await db.query('UPDATE users SET password_hash=? WHERE id=?', [await bcrypt.hash(pw, 12), req.user.id]);
     res.redirect('/profile?ok=2');
+  } catch (e) { next(e); }
+});
+r.post('/profile/email', requireAuth, limiter, async (req, res, next) => {
+  try {
+    const email = String(req.body.email || '').trim().toLowerCase().slice(0, 190), pw = String(req.body.password || '');
+    const [[u]] = await db.query('SELECT password_hash FROM users WHERE id=?', [req.user.id]);
+    const fail = msg => load(req.user.id).then(me => res.status(400).render('profile', { title: 'My profile', me, emailError: msg }));
+    if (!/^\S+@\S+\.\S+$/.test(email)) return fail('Enter a valid email address.');
+    if (!(await bcrypt.compare(pw, u.password_hash))) return fail('Your password is incorrect.');
+    const [ex] = await db.query('SELECT id FROM users WHERE email=?', [email]);
+    if (!ex.length) {
+      const token = crypto.randomBytes(32).toString('hex');
+      await db.query('UPDATE users SET new_email=?, email_token=?, email_expires=DATE_ADD(NOW(),INTERVAL 24 HOUR) WHERE id=?',
+        [email, crypto.createHash('sha256').update(token).digest('hex'), req.user.id]);
+      const link = `${process.env.BASE_URL}/confirm-email/${token}`;
+      try { await sendMail(email, 'Confirm your new email', `<p><a href="${link}">Confirm this email address</a> for your Northlight account. The link expires in 24 hours.</p>`); }
+      catch (e) { console.error('Email failed:', e.message); }
+      if (process.env.NODE_ENV !== 'production') console.log('Confirm link:', link);
+    }
+    res.redirect('/profile?ok=3');
   } catch (e) { next(e); }
 });
 module.exports = r;
