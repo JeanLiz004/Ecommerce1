@@ -1,7 +1,7 @@
 const r = require('express').Router();
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), multer = require('multer');
 const { STEPS, stageLabel } = require('../config/orders'), { sendMail, esc } = require('../config/mail');
-const { PP, ppToken } = require('../config/paypal');
+const { PP, ppToken } = require('../config/paypal'), { buildFilter, sortOptions } = require('../config/filters');
 const db = require('../config/db'), { requireAdmin } = require('../middleware/auth');
 r.use(requireAdmin);
 
@@ -20,6 +20,9 @@ function saveImage(file) {
   fs.writeFileSync(path.join(dir, name), b);
   return '/uploads/' + name;
 }
+const removeImage = url => {
+  if (/^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(url || '')) fs.unlink(path.join(__dirname, '..', 'public', url), () => {});
+};
 const clean = b => ({
   name: String(b.name || '').trim().slice(0, 120), description: String(b.description || '').trim().slice(0, 255),
   emoji: String(b.emoji || '📦').trim().slice(0, 8), category: String(b.category || '').trim().slice(0, 40) || 'General',
@@ -29,14 +32,19 @@ const bad = p => !p.name || !p.description || !(p.price > 0) || !(p.stock >= 0);
 
 r.get('/', async (req, res, next) => {
   try {
-    const [products] = await db.query('SELECT * FROM products ORDER BY id DESC');
-    for (const p of products) p.price = (p.price_cents / 100).toFixed(2);
+    const { f, sql, p } = buildFilter(req.query, true);
+    const [products] = await db.query('SELECT * FROM products' + sql + ' LIMIT 300', p);
+    for (const x of products) x.price = (x.price_cents / 100).toFixed(2);
+    const [cats] = await db.query('SELECT category AS name, COUNT(*) AS n FROM products GROUP BY category ORDER BY category');
     const [orders] = await db.query('SELECT o.*, u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE o.status IN ("paid","refunded") ORDER BY o.id DESC LIMIT 25');
     for (const o of orders) {
       o.opts = STEPS.map(([v, l]) => ({ v, l, sel: v === o.fulfillment }));
       o.canRefund = o.status === 'paid' && !!o.capture_id; o.refunded = o.status === 'refunded';
     }
-    res.render('admin', { title: 'Admin', products, orders, error: req.query.error });
+    res.render('admin', { title: 'Admin', products, orders, error: req.query.error, f,
+      cats: cats.map(c => ({ ...c, sel: c.name === f.cat, canDelete: c.name !== 'General' })),
+      sortOpts: sortOptions(f.sort, true),
+      stockOpts: [['', 'Any stock'], ['low', 'Low (1–10)'], ['out', 'Out of stock']].map(([v, l]) => ({ v, l, sel: v === f.stock })) });
   } catch (e) { next(e); }
 });
 r.post('/products', withUpload, async (req, res, next) => {
@@ -51,7 +59,36 @@ r.post('/products/:id', withUpload, async (req, res, next) => {
   try {
     const p = clean(req.body), img = saveImage(req.file);
     if (bad(p) || img === false) return res.redirect('/admin?error=1');
+    const [[prev]] = await db.query('SELECT image FROM products WHERE id=?', [+req.params.id]);
     await db.query('UPDATE products SET name=?,description=?,price_cents=?,emoji=?,stock=?,category=?,image=COALESCE(?,image) WHERE id=?', [p.name, p.description, p.price, p.emoji, p.stock, p.category, img, +req.params.id]);
+    if (img && prev) removeImage(prev.image);
+    res.redirect('/admin');
+  } catch (e) { next(e); }
+});
+r.post('/products/:id/delete', async (req, res, next) => {
+  try {
+    if (req.body.confirm !== '1') return res.redirect('/admin?error=1');
+    const id = +req.params.id;
+    const [[prev]] = await db.query('SELECT image FROM products WHERE id=?', [id]);
+    await db.query('DELETE FROM products WHERE id=?', [id]); // carts clear automatically; past orders keep their own name/price copy
+    if (prev) removeImage(prev.image);
+    res.redirect('/admin');
+  } catch (e) { next(e); }
+});
+const catName = v => String(v || '').trim().slice(0, 40);
+r.post('/categories/rename', async (req, res, next) => {
+  try {
+    const from = catName(req.body.from), to = catName(req.body.to);
+    if (!from || !to) return res.redirect('/admin?error=1');
+    await db.query('UPDATE products SET category=? WHERE category=?', [to, from]); // renaming to an existing name merges them
+    res.redirect('/admin');
+  } catch (e) { next(e); }
+});
+r.post('/categories/delete', async (req, res, next) => {
+  try {
+    const name = catName(req.body.name);
+    if (req.body.confirm !== '1' || !name || name === 'General') return res.redirect('/admin?error=1');
+    await db.query("UPDATE products SET category='General' WHERE category=?", [name]); // products are kept, moved to General
     res.redirect('/admin');
   } catch (e) { next(e); }
 });

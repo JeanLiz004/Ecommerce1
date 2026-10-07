@@ -3,6 +3,7 @@ const db = require('../config/db'), { requireAuth } = require('../middleware/aut
 const { STEPS, stageLabel, addBusinessDays, geocode } = require('../config/orders');
 const { PP, ppToken } = require('../config/paypal');
 const { sendMail, esc } = require('../config/mail');
+const { buildFilter, sortOptions } = require('../config/filters');
 
 const RATE = () => parseFloat(process.env.DOP_PER_USD);
 const cartFor = async id => {
@@ -15,11 +16,10 @@ const cartFor = async id => {
 };
 r.get('/', async (req, res, next) => {
   try {
-    const q = String(req.query.q || '').trim().slice(0, 60), cat = String(req.query.cat || '').slice(0, 40);
-    const like = '%' + q.replace(/[\\%_]/g, '\\$&') + '%';
-    const [products] = await db.query('SELECT * FROM products WHERE stock>0 AND (name LIKE ? OR description LIKE ?) AND (?="" OR category=?) ORDER BY id', [like, like, cat, cat]);
+    const { f, sql, p } = buildFilter(req.query, false);
+    const [products] = await db.query('SELECT * FROM products' + sql, p);
     const [cats] = await db.query('SELECT DISTINCT category FROM products WHERE stock>0 ORDER BY category');
-    res.render('home', { title: 'Shop', products, q, cat, cats: cats.map(c => ({ name: c.category, on: c.category === cat })) });
+    res.render('home', { title: 'Shop', products, f, sortOpts: sortOptions(f.sort, false), cats: cats.map(c => ({ name: c.category, on: c.category === f.cat })) });
   } catch (e) { next(e); }
 });
 r.get('/product/:id', async (req, res, next) => {
