@@ -51,4 +51,4 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).render('message', { title: 'Something went wrong', msg: 'We hit an error. Please try again.' });
 });
-app.listen(process.env.PORT || 3000, () => console.log('Shop running on', process.env.BASE_URL));
+app.listen(process.env.PORT || 3000, () => console.log('Shop running on', process.env.BASE_URL, '| database:', process.env.DB_NAME, '| host:', process.env.DB_HOST));
