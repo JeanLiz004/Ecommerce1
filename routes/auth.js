@@ -20,8 +20,12 @@ r.post('/register', limiter, async (req, res, next) => {
       const token = crypto.randomBytes(32).toString('hex');
       await db.query('INSERT INTO users (name,email,password_hash,verify_token,verify_expires) VALUES (?,?,?,?,DATE_ADD(NOW(),INTERVAL 24 HOUR))',
         [name, email, await bcrypt.hash(pw, 12), sha(token)]);
-      await sendMail(email, 'Verify your email',
-        `<p>Hi ${esc(name)},</p><p><a href="${process.env.BASE_URL}/verify/${token}">Verify your email</a> to activate your account. The link expires in 24 hours.</p>`);
+      const link = `${process.env.BASE_URL}/verify/${token}`;
+      try {
+        await sendMail(email, 'Verify your email',
+          `<p>Hi ${esc(name)},</p><p><a href="${link}">Verify your email</a> to activate your account. The link expires in 24 hours.</p>`);
+      } catch (e) { console.error('Email failed:', e.message); }
+      if (process.env.NODE_ENV !== 'production') console.log('Verify link:', link);
     }
     // same response whether or not the email exists (prevents account enumeration)
     res.render('message', { title: 'Check your inbox', msg: 'If the address can be registered, a verification link is on its way.' });
