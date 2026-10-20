@@ -1,7 +1,10 @@
 const nodemailer = require('nodemailer');
+const smtpPort = +process.env.SMTP_PORT || 587;
 const smtp = nodemailer.createTransport({
-  host: process.env.SMTP_HOST, port: +process.env.SMTP_PORT || 587,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }
+  host: process.env.SMTP_HOST, port: smtpPort,
+  secure: smtpPort === 465, // 465 = TLS from the start; 587/2525 upgrade with STARTTLS
+  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 20000
 });
 exports.esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
