@@ -1,9 +1,15 @@
 <h2>Your cart</h2>
 {{#if items.length}}
+{{#if short}}<p class="err">Some items have less stock than the quantity in your cart. Adjust them to continue.</p>{{/if}}
 <div class="panel">
   {{#each items}}
   <div class="line">
-    <span class="mini">{{emoji}}</span><span class="grow">{{name}} <span class="muted">× {{qty}}</span></span>
+    {{#if image}}<img class="mini-img" src="{{image}}" alt="">{{else}}<span class="mini">{{emoji}}</span>{{/if}}
+    <span class="grow">{{name}}<br><span class="muted">{{money price_cents}} each{{#if short}} · only {{stock}} left{{/if}}</span></span>
+    <form method="post" action="/cart/update" class="qty">
+      <input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="product_id" value="{{id}}">
+      <input type="number" name="qty" value="{{qty}}" min="0" max="{{max}}" aria-label="Quantity for {{name}}"><button class="link">Update</button>
+    </form>
     <strong>{{line price_cents qty}}</strong>
     <form method="post" action="/cart/remove"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="product_id" value="{{id}}"><button class="link">Remove</button></form>
   </div>
@@ -14,7 +20,7 @@
   <div class="line total"><span class="grow">Total</span><strong>{{money total}}</strong></div>
 </div>
 <p class="muted">PayPal can't charge in pesos, so you'll pay <strong>{{usd usd}}</strong> (at RD$ {{rate rate}} per US$1).</p>
-<a class="btn" href="/checkout">Continue to payment</a>
+{{#if short}}<p class="muted">Fix the quantities above to continue.</p>{{else}}<a class="btn" href="/checkout">Continue to payment</a>{{/if}}
 {{else}}
 <p class="muted">Your cart is empty. <a href="/">Browse the shop</a>.</p>
 {{/if}}

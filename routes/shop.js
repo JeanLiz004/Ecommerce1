@@ -7,12 +7,13 @@ const { buildFilter, sortOptions } = require('../config/filters');
 
 const RATE = () => parseFloat(process.env.DOP_PER_USD);
 const cartFor = async id => {
-  const [items] = await db.query('SELECT p.id,p.name,p.emoji,p.price_cents,c.qty FROM cart_items c JOIN products p ON p.id=c.product_id WHERE c.user_id=?', [id]);
+  const [items] = await db.query('SELECT p.id,p.name,p.emoji,p.image,p.price_cents,p.stock,c.qty FROM cart_items c JOIN products p ON p.id=c.product_id WHERE c.user_id=?', [id]);
+  for (const i of items) { i.short = i.qty > i.stock; i.max = Math.max(1, Math.min(10, i.stock)); }
   const subtotal = items.reduce((s, i) => s + i.price_cents * i.qty, 0);
   const tax = Math.round(subtotal * parseFloat(process.env.ITBIS_RATE || '0.18'));
   const shipping = subtotal ? Math.round(parseFloat(process.env.SHIPPING_DOP || '0') * 100) : 0;
   const total = subtotal + tax + shipping;
-  return { items, subtotal, tax, shipping, total, usd: Math.round(total / RATE()), rate: RATE() };
+  return { items, short: items.some(i => i.short), subtotal, tax, shipping, total, usd: Math.round(total / RATE()), rate: RATE() };
 };
 r.get('/', async (req, res, next) => {
   try {
@@ -22,16 +23,40 @@ r.get('/', async (req, res, next) => {
     res.render('home', { title: 'Shop', products, f, sortOpts: sortOptions(f.sort, false), cats: cats.map(c => ({ name: c.category, on: c.category === f.cat })) });
   } catch (e) { next(e); }
 });
+r.get('/img/:id', async (req, res, next) => {
+  try {
+    if (!/^[a-f0-9]{24}$/.test(req.params.id)) return next();
+    const [[img]] = await db.query('SELECT mime,data FROM images WHERE id=?', [req.params.id]);
+    if (!img) return next();
+    res.set({ 'Content-Type': img.mime, 'Cache-Control': 'public, max-age=31536000, immutable' }).send(img.data);
+  } catch (e) { next(e); }
+});
 r.get('/product/:id', async (req, res, next) => {
   try {
     const [[p]] = await db.query('SELECT * FROM products WHERE id=?', [+req.params.id]);
     if (!p) return next();
-    res.render('product', { title: p.name, p });
+    res.render('product', { title: p.name, p, qtyOpts: Array.from({ length: Math.min(p.stock, 10) }, (_, i) => i + 1) });
   } catch (e) { next(e); }
 });
 r.post('/cart/add', requireAuth, async (req, res, next) => {
   try {
-    await db.query('INSERT INTO cart_items (user_id,product_id,qty) SELECT ?,id,1 FROM products WHERE id=? ON DUPLICATE KEY UPDATE qty=LEAST(qty+1,10)', [req.user.id, +req.body.product_id]);
+    const pid = +req.body.product_id, qty = Math.min(Math.max(parseInt(req.body.qty, 10) || 1, 1), 10);
+    const [[p]] = await db.query('SELECT stock FROM products WHERE id=?', [pid]);
+    if (!p || p.stock < 1) return res.redirect('/cart');
+    const [[c]] = await db.query('SELECT qty FROM cart_items WHERE user_id=? AND product_id=?', [req.user.id, pid]);
+    const next_ = Math.min((c ? c.qty : 0) + qty, 10, p.stock);
+    await db.query('INSERT INTO cart_items (user_id,product_id,qty) VALUES (?,?,?) ON DUPLICATE KEY UPDATE qty=VALUES(qty)', [req.user.id, pid, next_]);
+    res.redirect('/cart');
+  } catch (e) { next(e); }
+});
+r.post('/cart/update', requireAuth, async (req, res, next) => {
+  try {
+    const pid = +req.body.product_id, qty = parseInt(req.body.qty, 10);
+    if (!(qty >= 1)) await db.query('DELETE FROM cart_items WHERE user_id=? AND product_id=?', [req.user.id, pid]);
+    else {
+      const [[p]] = await db.query('SELECT stock FROM products WHERE id=?', [pid]);
+      if (p) await db.query('UPDATE cart_items SET qty=? WHERE user_id=? AND product_id=?', [Math.min(qty, 10, Math.max(p.stock, 1)), req.user.id, pid]);
+    }
     res.redirect('/cart');
   } catch (e) { next(e); }
 });
@@ -45,7 +70,7 @@ r.get('/cart', requireAuth, async (req, res, next) => {
 r.get('/checkout', requireAuth, async (req, res, next) => {
   try {
     const c = await cartFor(req.user.id);
-    if (!c.items.length) return res.redirect('/cart');
+    if (!c.items.length || c.short) return res.redirect('/cart');
     const [[me]] = await db.query('SELECT name,phone,address,city,province FROM users WHERE id=?', [req.user.id]);
     res.render('checkout', { title: 'Checkout', ...c, me, clientId: (process.env.PAYPAL_CLIENT_ID || '').trim() });
   } catch (e) { next(e); }
@@ -54,8 +79,8 @@ r.get('/checkout', requireAuth, async (req, res, next) => {
 // Redirect flow (no PayPal JS SDK): amounts are always computed on the server from the database.
 r.post('/checkout/paypal', requireAuth, async (req, res, next) => {
   try {
-    const { items, subtotal, tax, shipping, total, usd, rate } = await cartFor(req.user.id);
-    if (!items.length) return res.redirect('/cart');
+    const { items, short, subtotal, tax, shipping, total, usd, rate } = await cartFor(req.user.id);
+    if (!items.length || short) return res.redirect('/cart');
     const f = k => String(req.body[k] || '').trim().slice(0, 200);
     const ship = [f('name'), f('phone'), f('address'), f('city'), f('province')];
     if (ship.some(x => !x)) return res.redirect('/checkout');

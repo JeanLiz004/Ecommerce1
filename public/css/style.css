@@ -65,3 +65,6 @@ select{padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit
 .filters input,.filters select{flex:1 1 130px;margin:0;width:auto}.filters input[name=q]{flex:2 1 200px}
 .crow{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .cform{display:flex;gap:8px;align-items:center;margin:0}.cform input[name=to]{width:160px;margin:0}
+.qty{display:flex;gap:8px;align-items:center;margin:0}.qty input{width:72px;margin:0}
+.mini-img{width:48px;height:48px;object-fit:cover;border-radius:10px}
+.qtyl{margin:0 0 14px}.qtyl select{width:auto;margin:0}

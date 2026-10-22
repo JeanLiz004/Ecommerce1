@@ -28,6 +28,12 @@ CREATE TABLE products (
   image VARCHAR(255) NULL,
   category VARCHAR(40) NOT NULL DEFAULT 'General'
 );
+CREATE TABLE IF NOT EXISTS images (
+  id CHAR(24) PRIMARY KEY,
+  mime VARCHAR(20) NOT NULL,
+  data MEDIUMBLOB NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE cart_items (
   user_id INT NOT NULL, product_id INT NOT NULL, qty INT NOT NULL DEFAULT 1,
   PRIMARY KEY (user_id, product_id),

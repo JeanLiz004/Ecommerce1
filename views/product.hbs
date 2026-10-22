@@ -6,7 +6,8 @@
     <p class="price">{{money p.price_cents}}</p>
     <p class="muted">ITBIS and shipping are added at checkout.</p>
     {{#if p.stock}}
-    <form method="post" action="/cart/add"><input type="hidden" name="_csrf" value="{{csrfToken}}"><input type="hidden" name="product_id" value="{{p.id}}"><button class="btn">Add to cart</button></form>
+    <form method="post" action="/cart/add"><input type="hidden" name="_csrf" value="{{csrfToken}}"><input type="hidden" name="product_id" value="{{p.id}}"><label class="inline qtyl">Quantity <select name="qty">{{#each qtyOpts}}<option value="{{this}}">{{this}}</option>{{/each}}</select></label>
+    <button class="btn">Add to cart</button></form>
     {{else}}<p class="err">Out of stock</p>{{/if}}
   </div>
 </div>

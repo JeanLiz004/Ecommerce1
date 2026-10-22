@@ -8,20 +8,22 @@ r.use(requireAdmin);
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } }).single('image');
 const withUpload = (req, res, next) => upload(req, res, err => err ? res.redirect('/admin?error=1') : next());
 
-// Accepts only real JPEG/PNG/WebP files (checks the file's first bytes, not its name) and stores them under a random name.
-function saveImage(file) {
+// Accepts only real JPEG/PNG/WebP files (checks the file's first bytes, not its name). Images are stored in the database
+// (table `images`), so they survive redeploys on hosts with temporary disks, like Render.
+async function saveImage(file) {
   if (!file) return null;
   const b = file.buffer, hex = b.subarray(0, 4).toString('hex');
-  const ext = hex.startsWith('ffd8ff') ? 'jpg' : hex === '89504e47' ? 'png'
-    : (hex === '52494646' && b.subarray(8, 12).toString() === 'WEBP') ? 'webp' : null;
-  if (!ext) return false;
-  const dir = path.join(__dirname, '..', 'public', 'uploads'); fs.mkdirSync(dir, { recursive: true });
-  const name = crypto.randomBytes(12).toString('hex') + '.' + ext;
-  fs.writeFileSync(path.join(dir, name), b);
-  return '/uploads/' + name;
+  const mime = hex.startsWith('ffd8ff') ? 'image/jpeg' : hex === '89504e47' ? 'image/png'
+    : (hex === '52494646' && b.subarray(8, 12).toString() === 'WEBP') ? 'image/webp' : null;
+  if (!mime) return false;
+  const id = crypto.randomBytes(12).toString('hex');
+  await db.query('INSERT INTO images (id, mime, data) VALUES (?,?,?)', [id, mime, b]);
+  return '/img/' + id;
 }
 const removeImage = url => {
-  if (/^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(url || '')) fs.unlink(path.join(__dirname, '..', 'public', url), () => {});
+  const m = /^\/img\/([a-f0-9]{24})$/.exec(url || '');
+  if (m) db.query('DELETE FROM images WHERE id=?', [m[1]]).catch(() => {});
+  else if (/^\/uploads\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(url || '')) fs.unlink(path.join(__dirname, '..', 'public', url), () => {}); // old disk uploads
 };
 const clean = b => ({
   name: String(b.name || '').trim().slice(0, 120), description: String(b.description || '').trim().slice(0, 255),
@@ -49,16 +51,20 @@ r.get('/', async (req, res, next) => {
 });
 r.post('/products', withUpload, async (req, res, next) => {
   try {
-    const p = clean(req.body), img = saveImage(req.file);
-    if (bad(p) || img === false) return res.redirect('/admin?error=1');
+    const p = clean(req.body);
+    if (bad(p)) return res.redirect('/admin?error=1');
+    const img = await saveImage(req.file);
+    if (img === false) return res.redirect('/admin?error=1');
     await db.query('INSERT INTO products (name,description,price_cents,emoji,stock,category,image) VALUES (?,?,?,?,?,?,?)', [p.name, p.description, p.price, p.emoji, p.stock, p.category, img]);
     res.redirect('/admin');
   } catch (e) { next(e); }
 });
 r.post('/products/:id', withUpload, async (req, res, next) => {
   try {
-    const p = clean(req.body), img = saveImage(req.file);
-    if (bad(p) || img === false) return res.redirect('/admin?error=1');
+    const p = clean(req.body);
+    if (bad(p)) return res.redirect('/admin?error=1');
+    const img = await saveImage(req.file);
+    if (img === false) return res.redirect('/admin?error=1');
     const [[prev]] = await db.query('SELECT image FROM products WHERE id=?', [+req.params.id]);
     await db.query('UPDATE products SET name=?,description=?,price_cents=?,emoji=?,stock=?,category=?,image=COALESCE(?,image) WHERE id=?', [p.name, p.description, p.price, p.emoji, p.stock, p.category, img, +req.params.id]);
     if (img && prev) removeImage(prev.image);
