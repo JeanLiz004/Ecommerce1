@@ -63,3 +63,13 @@ exports.sendMail = async (to, subject, html) => {
   if (gmailReady()) return gmailSend(to, subject, html);
   return smtp.sendMail({ from: process.env.MAIL_FROM, to, subject, html });
 };
+
+// Every send is logged (recipient partly masked) so the server log always shows what happened.
+const providerName = () => process.env.BREVO_API_KEY ? 'brevo-api' : (process.env.MAILJET_API_KEY && process.env.MAILJET_SECRET_KEY) ? 'mailjet-api'
+  : (process.env.MAILTRAP_API_TOKEN && process.env.MAILTRAP_INBOX_ID) ? 'mailtrap-api' : `smtp ${process.env.SMTP_HOST}:${smtpPort}`;
+const deliver = exports.sendMail;
+exports.sendMail = async (to, subject, html) => {
+  const who = providerName(), masked = String(to).replace(/^(.).*(@.*)$/, '$1***$2');
+  try { const r = await deliver(to, subject, html); console.log(`Email sent via ${who} to ${masked}: ${subject}`); return r; }
+  catch (e) { console.error(`Email FAILED via ${who} to ${masked}: ${e.code || ''} ${e.message}`); throw e; }
+};

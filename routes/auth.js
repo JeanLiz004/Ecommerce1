@@ -16,6 +16,7 @@ r.post('/register', limiter, async (req, res, next) => {
       return res.status(400).render('register', { title: 'Create account', name, email,
         error: 'Use a valid email and a password of 8–72 characters with letters and numbers.' });
     const [ex] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
+    if (ex.length) console.log('Register: that email already has an account, so no email was sent.');
     if (!ex.length) {
       const token = crypto.randomBytes(32).toString('hex');
       await db.query('INSERT INTO users (name,email,password_hash,verify_token,verify_expires) VALUES (?,?,?,?,DATE_ADD(NOW(),INTERVAL 24 HOUR))',
@@ -62,6 +63,7 @@ r.post('/resend', limiter, async (req, res, next) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const token = crypto.randomBytes(32).toString('hex');
     const [u] = await db.query('UPDATE users SET verify_token=?, verify_expires=DATE_ADD(NOW(),INTERVAL 24 HOUR) WHERE email=? AND verified=0', [sha(token), email]);
+    console.log(u.affectedRows ? 'Resend: sending a new verification link.' : 'Resend: no unverified account for that email, nothing sent.');
     if (u.affectedRows) {
       const link = `${process.env.BASE_URL}/verify/${token}`;
       try { await sendMail(email, 'Verify your email', `<p><a href="${link}">Verify your email</a>. The link expires in 24 hours.</p>`); }
