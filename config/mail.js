@@ -70,6 +70,6 @@ const providerName = () => process.env.BREVO_API_KEY ? 'brevo-api' : (process.en
 const deliver = exports.sendMail;
 exports.sendMail = async (to, subject, html) => {
   const who = providerName(), masked = String(to).replace(/^(.).*(@.*)$/, '$1***$2');
-  try { const r = await deliver(to, subject, html); console.log(`Email sent via ${who} to ${masked}: ${subject}`); return r; }
+  try { const r = await deliver(to, subject, html); console.log(`Email accepted by ${who} for ${masked}: ${subject}`); return r; }
   catch (e) { console.error(`Email FAILED via ${who} to ${masked}: ${e.code || ''} ${e.message}`); throw e; }
 };
