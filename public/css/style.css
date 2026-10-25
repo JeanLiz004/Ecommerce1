@@ -68,3 +68,16 @@ select{padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit
 .qty{display:flex;gap:8px;align-items:center;margin:0}.qty input{width:72px;margin:0}
 .mini-img{width:48px;height:48px;object-fit:cover;border-radius:10px}
 .qtyl{margin:0 0 14px}.qtyl select{width:auto;margin:0}
+
+
+/* Persistent dark theme. The user's preference is stored locally in their browser. */
+:root[data-theme="dark"]{color-scheme:dark;--paper:#101713;--ink:#e8efe9;--muted:#a8b5ad;--green:#72d7ad;--lime:#c8f169;--line:#303d35;--card:#19231d;--err:#ff8e86}
+:root[data-theme="dark"] .nav{background:#080d0a}
+:root[data-theme="dark"] .thumb{background:linear-gradient(135deg,#29392d,#334b3d)}
+:root[data-theme="dark"] .card:nth-child(even) .thumb{background:linear-gradient(135deg,#3b3526,#4a4030)}
+:root[data-theme="dark"] input,:root[data-theme="dark"] select{color:var(--ink);background:#121b16;border-color:var(--line)}
+:root[data-theme="dark"] .ok{background:#263c24;color:#d9f7c8}
+:root[data-theme="dark"] .chip.on{background:var(--lime);color:#142018;border-color:var(--lime)}
+.nav-toggle{border:1px solid #516057;border-radius:999px;background:transparent;color:#e8efe9;padding:7px 11px;font:inherit;font-size:.88rem;cursor:pointer;white-space:nowrap}
+.nav-toggle:hover{border-color:var(--lime);color:var(--lime)}
+@media(max-width:760px){.nav{align-items:flex-start;gap:12px;padding:14px;flex-wrap:wrap}.nav nav{gap:10px;flex-wrap:wrap;justify-content:flex-end}.nav-toggle{font-size:.8rem;padding:6px 9px}}
