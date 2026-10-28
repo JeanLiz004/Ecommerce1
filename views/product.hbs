@@ -11,3 +11,5 @@
     {{else}}<p class="err">Out of stock</p>{{/if}}
   </div>
 </div>
+
+{{#if user}}<form method="post" action="/wishlist/{{p.id}}"><input type="hidden" name="_csrf" value="{{csrfToken}}"><button class="btn sm" type="submit">♡ Save to wishlist</button></form>{{/if}}

@@ -1,0 +1,6 @@
+<h2>My wishlist</h2>
+<section class="grid">
+{{#each products}}
+<article class="card"><div class="thumb">{{#if image}}<img src="{{image}}" alt="">{{else}}{{emoji}}{{/if}}</div><h3><a class="plain" href="/product/{{id}}">{{name}}</a></h3><p class="muted">{{description}}</p><div class="row"><strong>{{money price_cents}}</strong><form method="post" action="/cart/add"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="product_id" value="{{id}}"><button class="btn sm">Add to cart</button></form></div><form method="post" action="/wishlist/{{id}}/remove"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><button class="link">Remove from wishlist</button></form></article>
+{{else}}<p class="muted">Your wishlist is empty. Browse the shop and save items you like.</p>{{/each}}
+</section>

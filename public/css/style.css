@@ -81,3 +81,5 @@ select{padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit
 .nav-toggle{border:1px solid #516057;border-radius:999px;background:transparent;color:#e8efe9;padding:7px 11px;font:inherit;font-size:.88rem;cursor:pointer;white-space:nowrap}
 .nav-toggle:hover{border-color:var(--lime);color:var(--lime)}
 @media(max-width:760px){.nav{align-items:flex-start;gap:12px;padding:14px;flex-wrap:wrap}.nav nav{gap:10px;flex-wrap:wrap;justify-content:flex-end}.nav-toggle{font-size:.8rem;padding:6px 9px}}
+
+.tracking-events{padding-left:1.25rem}.tracking-events li{margin:.45rem 0}.tracking-events .muted{font-size:.85rem}

@@ -17,7 +17,7 @@
     <button type="button" class="nav-toggle" id="language-toggle" aria-label="Change language">ES</button>
     <button type="button" class="nav-toggle" id="theme-toggle" aria-label="Toggle dark mode">☾ Dark mode</button>
     {{#if user}}
-      {{#if user.isAdmin}}<a href="/admin">Admin</a>{{/if}}<a href="/orders">Orders</a><a href="/profile">Profile</a><a href="/cart">Cart</a>
+      {{#if user.isAdmin}}<a href="/admin">Admin</a>{{/if}}<a href="/orders">Orders</a><a href="/wishlist">Wishlist</a><a href="/profile">Profile</a><a href="/cart">Cart</a>
       <form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{csrfToken}}"><button class="link">Log out ({{user.name}})</button></form>
     {{else}}
       <a href="/login">Log in</a><a class="btn sm" href="/register">Sign up</a>

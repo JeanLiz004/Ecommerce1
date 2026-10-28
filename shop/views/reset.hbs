@@ -1,0 +1,7 @@
+<div class="panel narrow"><h2>Choose a new password</h2>
+{{#if error}}<p class="err">{{error}}</p>{{/if}}
+<form method="post">
+  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+  <label>New password<input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+  <button class="btn">Save password</button>
+</form></div>

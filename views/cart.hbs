@@ -1,4 +1,5 @@
 <h2>Your cart</h2>
+{{#if (eq couponMessage "applied")}}<p class="ok">Coupon applied.</p>{{/if}}{{#if (eq couponMessage "invalid")}}<p class="err">This coupon is invalid or expired.</p>{{/if}}{{#if (eq couponMessage "used")}}<p class="err">This coupon has already been used.</p>{{/if}}
 {{#if items.length}}
 {{#if short}}<p class="err">Some items have less stock than the quantity in your cart. Adjust them to continue.</p>{{/if}}
 <div class="panel">
@@ -17,9 +18,12 @@
   <div class="line muted"><span class="grow">Subtotal</span><span>{{money subtotal}}</span></div>
   <div class="line muted"><span class="grow">ITBIS (18%)</span><span>{{money tax}}</span></div>
   <div class="line muted"><span class="grow">Shipping</span><span>{{money shipping}}</span></div>
+  {{#if coupon}}<div class="line muted"><span class="grow">Coupon {{coupon.code}}</span><span>-{{money discount}}</span></div>{{/if}
   <div class="line total"><span class="grow">Total</span><strong>{{money total}}</strong></div>
 </div>
 <p class="muted">PayPal can't charge in pesos, so you'll pay <strong>{{usd usd}}</strong> (at RD$ {{rate rate}} per US$1).</p>
+<form method="post" action="/coupon/apply" class="line"><input type="hidden" name="_csrf" value="{{csrfToken}}"><input name="code" placeholder="Discount code" maxlength="40" required><button class="btn sm">Apply coupon</button></form>
+{{#if coupon}}<form method="post" action="/coupon/remove"><input type="hidden" name="_csrf" value="{{csrfToken}}"><button class="link">Remove coupon</button></form>{{/if}}
 {{#if short}}<p class="muted">Fix the quantities above to continue.</p>{{else}}<a class="btn" href="/checkout">Continue to payment</a>{{/if}}
 {{else}}
 <p class="muted">Your cart is empty. <a href="/">Browse the shop</a>.</p>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf" content="{{csrfToken}}">
+  <title>{{title}} · Northlight</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("northlight-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")}catch(e){}</script>
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/preferences.js" defer></script>
+</head>
+<body>
+<header class="nav">
+  <a class="logo" href="/">Northlight</a>
+  <nav>
+    <button type="button" class="nav-toggle" id="language-toggle" aria-label="Change language">ES</button>
+    <button type="button" class="nav-toggle" id="theme-toggle" aria-label="Toggle dark mode">☾ Dark mode</button>
+    {{#if user}}
+      {{#if user.isAdmin}}<a href="/admin">Admin</a>{{/if}}<a href="/orders">Orders</a><a href="/profile">Profile</a><a href="/cart">Cart</a>
+      <form method="post" action="/logout"><input type="hidden" name="_csrf" value="{{csrfToken}}"><button class="link">Log out ({{user.name}})</button></form>
+    {{else}}
+      <a href="/login">Log in</a><a class="btn sm" href="/register">Sign up</a>
+    {{/if}}
+  </nav>
+</header>
+<main>{{{body}}}</main>
+<footer>© Northlight. Outdoor gear for long days.</footer>
+</body>
+</html>

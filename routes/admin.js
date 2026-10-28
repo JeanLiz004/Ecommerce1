@@ -43,7 +43,13 @@ r.get('/', async (req, res, next) => {
       o.opts = STEPS.map(([v, l]) => ({ v, l, sel: v === o.fulfillment }));
       o.canRefund = o.status === 'paid' && !!o.capture_id; o.refunded = o.status === 'refunded';
     }
-    res.render('admin', { title: 'Admin', products, orders, error: req.query.error, f,
+    const [[analytics]] = await db.query(`SELECT COUNT(*) AS paid_orders, COALESCE(SUM(total_cents),0) AS revenue_cents,
+      COALESCE(AVG(total_cents),0) AS average_order_cents FROM orders WHERE status='paid'`);
+    const [[lowStock]] = await db.query('SELECT COUNT(*) AS n FROM products WHERE stock<=5');
+    const [bestSellers] = await db.query(`SELECT oi.name, SUM(oi.qty) AS qty FROM order_items oi JOIN orders o ON o.id=oi.order_id
+      WHERE o.status='paid' GROUP BY oi.product_id,oi.name ORDER BY qty DESC LIMIT 5`);
+    const [coupons] = await db.query('SELECT * FROM coupons ORDER BY id DESC LIMIT 30');
+    res.render('admin', { title: 'Admin', products, orders, error: req.query.error, f, analytics, lowStock: lowStock.n, bestSellers, coupons,
       cats: cats.map(c => ({ ...c, sel: c.name === f.cat, canDelete: c.name !== 'General' })),
       sortOpts: sortOptions(f.sort, true),
       stockOpts: [['', 'Any stock'], ['low', 'Low (1–10)'], ['out', 'Out of stock']].map(([v, l]) => ({ v, l, sel: v === f.stock })) });
@@ -108,6 +114,7 @@ r.post('/orders/:id', async (req, res, next) => {
     const [[o]] = await db.query('SELECT o.fulfillment, u.email, u.name FROM orders o JOIN users u ON u.id=o.user_id WHERE o.id=?', [id]);
     if (!o) return res.redirect('/admin');
     await db.query('UPDATE orders SET fulfillment=?, eta_date=?, note=?, carrier=?, tracking=? WHERE id=?', [f, eta, note, carrier, tracking, id]);
+    if (o.fulfillment !== f || note) await db.query('INSERT INTO order_tracking_events (order_id,status,note) VALUES (?,?,?)', [id, f, note]);
     if (o.fulfillment !== f) {
       try {
         await sendMail(o.email, `Order #${id}: ${stageLabel(f)}`,
@@ -134,5 +141,22 @@ r.post('/orders/:id/refund', async (req, res, next) => {
     catch (e) { console.error('Refund email failed:', e.message); }
     res.redirect('/admin');
   } catch (e) { next(e); }
+});
+
+r.post('/coupons', async (req, res, next) => {
+  try {
+    const code = String(req.body.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 40);
+    const type = req.body.discount_type === 'percent' ? 'percent' : 'fixed';
+    const rawValue = Number(req.body.discount_value);
+    const value = type === 'fixed' ? Math.round(rawValue * 100) : Math.floor(rawValue);
+    const usage = req.body.usage_limit === '' ? null : Math.floor(Number(req.body.usage_limit));
+    const expires = /^\d{4}-\d{2}-\d{2}$/.test(req.body.expires_at || '') ? req.body.expires_at : null;
+    if (!code || !Number.isSafeInteger(value) || value < 1 || (type === 'percent' && value > 100) || (usage !== null && (!Number.isSafeInteger(usage) || usage < 1))) return res.redirect('/admin?error=coupon');
+    await db.query('INSERT INTO coupons (code,discount_type,discount_value,usage_limit,expires_at) VALUES (?,?,?,?,?)', [code,type,value,usage,expires]);
+    res.redirect('/admin');
+  } catch (e) { if (e.code === 'ER_DUP_ENTRY') return res.redirect('/admin?error=coupon'); next(e); }
+});
+r.post('/coupons/:id/toggle', async (req, res, next) => {
+  try { await db.query('UPDATE coupons SET active=1-active WHERE id=?', [Number(req.params.id)]); res.redirect('/admin'); } catch (e) { next(e); }
 });
 module.exports = r;

@@ -6,6 +6,7 @@
   {{#if o.tracking}}<p><strong>{{#if o.carrier}}{{o.carrier}} · {{/if}}Tracking number:</strong> {{o.tracking}}</p>{{/if}}
   {{#if (eq o.status "refunded")}}<p class="err">This order was refunded to your PayPal account.</p>{{/if}}
   {{#if o.note}}<p>Note from the store: {{o.note}}</p>{{/if}}
+  {{#if trackingEvents.length}}<h3>Tracking updates</h3><ul class="tracking-events">{{#each trackingEvents}}<li><strong>{{status}}</strong> — {{note}} <span class="muted">{{date created_at}}</span></li>{{/each}}</ul>{{/if}}
 </div>
 <div class="panel">
   {{#each items}}<div class="line"><span class="grow">{{name}} × {{qty}}</span><span>{{line price_cents qty}}</span></div>{{/each}}

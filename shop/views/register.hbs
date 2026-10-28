@@ -1,0 +1,9 @@
+<div class="panel narrow"><h2>Create your account</h2>
+{{#if error}}<p class="err">{{error}}</p>{{/if}}
+<form method="post" action="/register">
+  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+  <label>Name<input name="name" value="{{name}}" required maxlength="80" autocomplete="name"></label>
+  <label>Email<input type="email" name="email" value="{{email}}" required autocomplete="email"></label>
+  <label>Password<input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password"></label>
+  <button class="btn">Sign up</button>
+</form></div>

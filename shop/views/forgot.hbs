@@ -1,0 +1,6 @@
+<div class="panel narrow"><h2>Reset your password</h2>
+<form method="post" action="/forgot">
+  <input type="hidden" name="_csrf" value="{{csrfToken}}">
+  <label>Email<input type="email" name="email" required autocomplete="email"></label>
+  <button class="btn">Send reset link</button>
+</form></div>

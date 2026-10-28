@@ -20,6 +20,7 @@
     <div class="row">
       <strong>{{money price_cents}}</strong>
       <form method="post" action="/cart/add"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="product_id" value="{{id}}"><button class="btn sm">Add to cart</button></form>
+      {{#if ../user}}<form method="post" action="/wishlist/{{id}}"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><button class="link" title="Save to wishlist">♡ Wishlist</button></form>{{/if}}
     </div>
   </article>
   {{else}}<p class="muted">No products match those filters.</p>{{/each}}
