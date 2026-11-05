@@ -5,7 +5,7 @@ const { PP, ppToken } = require('../config/paypal'), { buildFilter, sortOptions 
 const db = require('../config/db'), { requireAdmin } = require('../middleware/auth');
 r.use(requireAdmin);
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } }).single('image');
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 4 } }).array('images', 4);
 const withUpload = (req, res, next) => upload(req, res, err => err ? res.redirect('/admin?error=1') : next());
 
 // Accepts only real JPEG/PNG/WebP files (checks the file's first bytes, not its name). Images are stored in the database
@@ -20,6 +20,29 @@ async function saveImage(file) {
   await db.query('INSERT INTO images (id, mime, data) VALUES (?,?,?)', [id, mime, b]);
   return '/img/' + id;
 }
+async function saveGallery(files) {
+  const saved = [];
+  for (const file of (files || [])) {
+    const url = await saveImage(file);
+    if (!url || url === false) {
+      for (const prior of saved) removeImage(prior);
+      return false;
+    }
+    saved.push(url);
+  }
+  return saved;
+}
+async function replaceGallery(productId, urls) {
+  const [old] = await db.query('SELECT image_url FROM product_images WHERE product_id=?', [productId]);
+  await db.query('DELETE FROM product_images WHERE product_id=?', [productId]);
+  for (let i = 0; i < urls.length; i++) {
+    await db.query('INSERT INTO product_images (product_id,image_url,sort_order) VALUES (?,?,?)', [productId, urls[i], i]);
+  }
+  if (urls.length) {
+    await db.query('UPDATE products SET image=? WHERE id=?', [urls[0], productId]);
+    for (const row of old) if (!urls.includes(row.image_url)) removeImage(row.image_url);
+  }
+}
 const removeImage = url => {
   const m = /^\/img\/([a-f0-9]{24})$/.exec(url || '');
   if (m) db.query('DELETE FROM images WHERE id=?', [m[1]]).catch(() => {});
@@ -27,7 +50,7 @@ const removeImage = url => {
 };
 const clean = b => ({
   name: String(b.name || '').trim().slice(0, 120), description: String(b.description || '').trim().slice(0, 255),
-  emoji: String(b.emoji || '📦').trim().slice(0, 8), category: String(b.category || '').trim().slice(0, 40) || 'General',
+  emoji: String(b.emoji || '📦').trim().slice(0, 8), category: String(b.new_category || b.category || '').trim().slice(0, 40) || 'General',
   price: Math.round(parseFloat(b.price) * 100), stock: parseInt(b.stock, 10)
 });
 const bad = p => !p.name || !p.description || !(p.price > 0) || !(p.stock >= 0);
@@ -38,6 +61,12 @@ r.get('/', async (req, res, next) => {
     const [products] = await db.query('SELECT * FROM products' + sql + ' LIMIT 300', p);
     for (const x of products) x.price = (x.price_cents / 100).toFixed(2);
     const [cats] = await db.query('SELECT category AS name, COUNT(*) AS n FROM products GROUP BY category ORDER BY category');
+    if (products.length) {
+      const [galleryRows] = await db.query('SELECT product_id, image_url FROM product_images WHERE product_id IN (?) ORDER BY sort_order, id', [products.map(x => x.id)]);
+      const galleryByProduct = new Map();
+      for (const row of galleryRows) { if (!galleryByProduct.has(row.product_id)) galleryByProduct.set(row.product_id, []); galleryByProduct.get(row.product_id).push(row.image_url); }
+      for (const product of products) { product.gallery = galleryByProduct.get(product.id) || (product.image ? [product.image] : []); product.categoryOptions = (cats.some(c => c.name === 'General') ? cats : [{ name: 'General' }, ...cats]).map(c => ({ name: c.name, selected: c.name === product.category })); }
+    }
     const [orders] = await db.query('SELECT o.*, u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE o.status IN ("paid","refunded") ORDER BY o.id DESC LIMIT 25');
     for (const o of orders) {
       o.opts = STEPS.map(([v, l]) => ({ v, l, sel: v === o.fulfillment }));
@@ -51,6 +80,7 @@ r.get('/', async (req, res, next) => {
     const [coupons] = await db.query('SELECT * FROM coupons ORDER BY id DESC LIMIT 30');
     res.render('admin', { title: 'Admin', products, orders, error: req.query.error, f, analytics, lowStock: lowStock.n, bestSellers, coupons,
       cats: cats.map(c => ({ ...c, sel: c.name === f.cat, canDelete: c.name !== 'General' })),
+      categoryOptions: (cats.some(c => c.name === 'General') ? cats : [{ name: 'General' }, ...cats]).map(c => ({ name: c.name, selected: c.name === 'General' })),
       sortOpts: sortOptions(f.sort, true),
       stockOpts: [['', 'Any stock'], ['low', 'Low (1–10)'], ['out', 'Out of stock']].map(([v, l]) => ({ v, l, sel: v === f.stock })) });
   } catch (e) { next(e); }
@@ -59,9 +89,10 @@ r.post('/products', withUpload, async (req, res, next) => {
   try {
     const p = clean(req.body);
     if (bad(p)) return res.redirect('/admin?error=1');
-    const img = await saveImage(req.file);
-    if (img === false) return res.redirect('/admin?error=1');
-    await db.query('INSERT INTO products (name,description,price_cents,emoji,stock,category,image) VALUES (?,?,?,?,?,?,?)', [p.name, p.description, p.price, p.emoji, p.stock, p.category, img]);
+    const imgs = await saveGallery(req.files);
+    if (imgs === false) return res.redirect('/admin?error=1');
+    const [result] = await db.query('INSERT INTO products (name,description,price_cents,emoji,stock,category,image) VALUES (?,?,?,?,?,?,?)', [p.name, p.description, p.price, p.emoji, p.stock, p.category, imgs[0] || null]);
+    if (imgs.length) await replaceGallery(result.insertId, imgs);
     res.redirect('/admin');
   } catch (e) { next(e); }
 });
@@ -69,11 +100,10 @@ r.post('/products/:id', withUpload, async (req, res, next) => {
   try {
     const p = clean(req.body);
     if (bad(p)) return res.redirect('/admin?error=1');
-    const img = await saveImage(req.file);
-    if (img === false) return res.redirect('/admin?error=1');
-    const [[prev]] = await db.query('SELECT image FROM products WHERE id=?', [+req.params.id]);
-    await db.query('UPDATE products SET name=?,description=?,price_cents=?,emoji=?,stock=?,category=?,image=COALESCE(?,image) WHERE id=?', [p.name, p.description, p.price, p.emoji, p.stock, p.category, img, +req.params.id]);
-    if (img && prev) removeImage(prev.image);
+    const imgs = await saveGallery(req.files);
+    if (imgs === false) return res.redirect('/admin?error=1');
+    await db.query('UPDATE products SET name=?,description=?,price_cents=?,emoji=?,stock=?,category=? WHERE id=?', [p.name, p.description, p.price, p.emoji, p.stock, p.category, +req.params.id]);
+    if (imgs.length) await replaceGallery(+req.params.id, imgs);
     res.redirect('/admin');
   } catch (e) { next(e); }
 });
@@ -82,8 +112,10 @@ r.post('/products/:id/delete', async (req, res, next) => {
     if (req.body.confirm !== '1') return res.redirect('/admin?error=1');
     const id = +req.params.id;
     const [[prev]] = await db.query('SELECT image FROM products WHERE id=?', [id]);
+    const [gallery] = await db.query('SELECT image_url FROM product_images WHERE product_id=?', [id]);
     await db.query('DELETE FROM products WHERE id=?', [id]); // carts clear automatically; past orders keep their own name/price copy
     if (prev) removeImage(prev.image);
+    for (const item of gallery) removeImage(item.image_url);
     res.redirect('/admin');
   } catch (e) { next(e); }
 });

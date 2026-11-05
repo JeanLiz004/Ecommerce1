@@ -33,3 +33,15 @@ Admins create percentage coupons or fixed RD$ discounts from the Admin page. Fix
 ### Testing
 
 Run `npm test` for the unit tests. These tests do not replace live MySQL/PayPal Sandbox integration tests. Test a coupon with a disposable account and sandbox order before deploying.
+
+## Product photo gallery (up to 4 images)
+
+The admin product form accepts up to four JPEG, PNG, or WebP photos per product (maximum 2 MB each). On the product detail page, customers can select thumbnails to view the images. Uploading photos while editing replaces the current gallery; leaving the file picker empty preserves it.
+
+For an existing hosted database, run `migrate-v5-product-gallery.sql` once before deploying this version. The migration creates `product_images` and copies existing primary product images into the gallery. New database installs create the gallery table through `schema.sql` / `schema-hosted.sql`.
+
+## Admin workspace update
+
+The admin page is now organized into collapsible sections for overview, product catalog, categories, coupons, and order fulfillment. Product create/edit forms accept up to four simultaneous JPG/PNG/WebP uploads (2 MB each), show local previews and a selected-file count, and preserve existing photos when an edit is submitted without new files. Existing categories are selectable; a new category can be entered in the adjacent field.
+
+On Windows, select multiple photos in the file picker with Ctrl-click or Shift-click. The browser file input must show all selected filenames before submitting.

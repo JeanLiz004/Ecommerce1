@@ -1,87 +1,72 @@
-<h2>Admin</h2>
-{{#if error}}<p class="err">{{#if (eq error "refund")}}PayPal did not accept the refund. The reason is in the server log.{{else}}Something was not accepted. Check the fields (name, description, price above 0, stock of 0 or more, category name), the image (JPG, PNG or WebP under 2 MB), and tick the confirmation box for deletes and refunds.{{/if}}</p>{{/if}}
-<section class="panel"><h3>Store analytics</h3><div class="line"><span class="grow">Paid orders</span><strong>{{analytics.paid_orders}}</strong></div><div class="line"><span class="grow">Gross revenue</span><strong>{{money analytics.revenue_cents}}</strong></div><div class="line"><span class="grow">Average order</span><strong>{{money analytics.average_order_cents}}</strong></div><div class="line"><span class="grow">Products with stock ≤ 5</span><strong>{{lowStock}}</strong></div><h4>Best sellers</h4>{{#each bestSellers}}<div class="line"><span class="grow">{{name}}</span><strong>{{qty}} sold</strong></div>{{else}}<p class="muted">No completed sales yet.</p>{{/each}}</section>
-<h3>Discount coupons</h3><form method="post" action="/admin/coupons" class="panel pform"><input type="hidden" name="_csrf" value="{{csrfToken}}"><input name="code" placeholder="Code (e.g. WELCOME10)" maxlength="40" required><select name="discount_type"><option value="percent">Percent</option><option value="fixed">Fixed amount (RD$)</option></select><input type="number" name="discount_value" min="1" step="0.01" max="100" placeholder="Percent or RD$ amount" required><input type="number" name="usage_limit" min="1" placeholder="Usage limit (optional)"><input type="date" name="expires_at" aria-label="Expiration date"><button class="btn sm">Create coupon</button></form><div class="panel">{{#each coupons}}<div class="line"><span class="grow"><strong>{{code}}</strong> · {{discount_type}} {{discount_value}} · redeemed {{redeemed_count}}{{#unless active}} · inactive{{/unless}}</span><form method="post" action="/admin/coupons/{{id}}/toggle"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><button class="btn sm">{{#if active}}Deactivate{{else}}Activate{{/if}}</button></form></div>{{else}}<p class="muted">No coupons created.</p>{{/each}}</div>
-<datalist id="catlist">{{#each cats}}<option value="{{name}}">{{/each}}</datalist>
+<h1>Store administration</h1>
+<p class="muted">Manage inventory, organize your catalog, review sales and fulfill orders from one workspace.</p>
+{{#if error}}<p class="err">{{#if (eq error "refund")}}PayPal did not accept the refund. The reason is in the server log.{{else}}Something was not accepted. Check the fields, image format and confirmation boxes.{{/if}}</p>{{/if}}
 
-<h3>Add a product</h3>
-<form method="post" action="/admin/products?_csrf={{csrfToken}}" enctype="multipart/form-data" class="panel pform">
-  <input name="emoji" value="📦" aria-label="Emoji" class="s"><input name="name" placeholder="Name" required>
-  <input name="description" placeholder="Description" required>
-  <input name="category" list="catlist" placeholder="Category" value="General" aria-label="Category">
-  <input name="price" type="number" step="0.01" min="0.01" placeholder="Price (RD$)" required>
-  <input name="stock" type="number" min="0" value="100" aria-label="Stock" class="s">
-  <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Photo"><button class="btn sm">Add product</button>
-</form>
+<details class="admin-section" open>
+  <summary><span>Overview &amp; performance</span><span class="muted">Sales, revenue and stock alerts</span></summary>
+  <section class="admin-grid">
+    <div class="panel"><span class="muted">Paid orders</span><strong class="admin-metric">{{analytics.paid_orders}}</strong></div>
+    <div class="panel"><span class="muted">Gross revenue</span><strong class="admin-metric">{{money analytics.revenue_cents}}</strong></div>
+    <div class="panel"><span class="muted">Average order</span><strong class="admin-metric">{{money analytics.average_order_cents}}</strong></div>
+    <div class="panel"><span class="muted">Products with stock ≤ 5</span><strong class="admin-metric">{{lowStock}}</strong></div>
+  </section>
+  <div class="panel"><h3>Best sellers</h3>{{#each bestSellers}}<div class="line"><span class="grow">{{name}}</span><strong>{{qty}} sold</strong></div>{{else}}<p class="muted">No completed sales yet.</p>{{/each}}</div>
+</details>
 
-<h3>Products ({{products.length}})</h3>
-<form class="filters" method="get" action="/admin">
-  <input name="q" value="{{f.q}}" placeholder="Search name or description" aria-label="Search" maxlength="60">
-  <select name="cat" aria-label="Category"><option value="">All categories</option>{{#each cats}}<option value="{{name}}" {{#if sel}}selected{{/if}}>{{name}} ({{n}})</option>{{/each}}</select>
-  <input name="min" type="number" min="0" step="1" value="{{f.min}}" placeholder="Min RD$" aria-label="Minimum price">
-  <input name="max" type="number" min="0" step="1" value="{{f.max}}" placeholder="Max RD$" aria-label="Maximum price">
-  <select name="stock" aria-label="Stock">{{#each stockOpts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{l}}</option>{{/each}}</select>
-  <select name="sort" aria-label="Sort by">{{#each sortOpts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{l}}</option>{{/each}}</select>
-  <button class="btn sm">Filter</button> <a class="link" href="/admin">Reset</a>
-</form>
-{{#each products}}
-<div class="panel">
-  <form method="post" action="/admin/products/{{id}}?_csrf={{../csrfToken}}" enctype="multipart/form-data" class="pform">
-    <input name="emoji" value="{{emoji}}" aria-label="Emoji" class="s"><input name="name" value="{{name}}" required>
-    <input name="description" value="{{description}}" required>
-    <input name="category" list="catlist" value="{{category}}" aria-label="Category">
-    <input name="price" type="number" step="0.01" min="0.01" value="{{price}}" aria-label="Price in RD$" required>
-    <input name="stock" type="number" min="0" value="{{stock}}" aria-label="Stock" class="s">
-    <input name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Replace photo"><button class="btn sm">Save</button>
+<details class="admin-section" open>
+  <summary><span>Product catalog</span><span class="muted">Add, edit, categorize and manage up to 4 photos per product</span></summary>
+  <h3>Add a product</h3>
+  <form method="post" action="/admin/products?_csrf={{csrfToken}}" enctype="multipart/form-data" class="panel admin-product-form">
+    <label>Product name<input name="name" placeholder="e.g. Hiking backpack" required maxlength="120"></label>
+    <label>Description<textarea name="description" placeholder="Describe the product and its key features" required maxlength="255" rows="3"></textarea></label>
+    <label>Category<select name="category">{{#each categoryOptions}}<option value="{{name}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+    <label>Or create a category<input name="new_category" placeholder="e.g. Backpacks"></label>
+    <div class="admin-inline-fields"><label>Price (RD$)<input name="price" type="number" step="0.01" min="0.01" placeholder="0.00" required></label><label>Stock<input name="stock" type="number" min="0" value="100" required></label><label>Emoji fallback<input name="emoji" value="📦" maxlength="8"></label></div>
+    <label class="upload-field"><strong>Product photos (up to 4)</strong><input class="gallery-file-input" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple data-max-files="4"><small>Select up to four images together. Hold Ctrl (Windows) or Command (Mac) to select multiple files. JPG, PNG or WebP; maximum 2 MB each.</small><span class="file-selection" aria-live="polite">No photos selected</span><div class="image-preview-grid" data-preview></div></label>
+    <button class="btn">Add product</button>
   </form>
-  <form method="post" action="/admin/products/{{id}}/delete" class="rform">
-    <input type="hidden" name="_csrf" value="{{../csrfToken}}">
-    <label class="inline"><input type="checkbox" name="confirm" value="1" required> Delete this product</label>
-    <button class="btn sm danger">Delete</button>
-  </form>
-</div>
-{{else}}<p class="muted">No products match those filters.</p>{{/each}}
 
-<h3>Categories</h3>
-<div class="panel">
-  {{#each cats}}
-  <div class="crow">
-    <strong class="grow">{{name}} <span class="muted">· {{n}} product{{#unless (eq n 1)}}s{{/unless}}</span></strong>
-    <form method="post" action="/admin/categories/rename" class="cform">
-      <input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="from" value="{{name}}">
-      <input name="to" value="{{name}}" maxlength="40" required aria-label="New name for {{name}}"><button class="btn sm">Rename</button>
+  <h3>Products ({{products.length}})</h3>
+  <form class="filters" method="get" action="/admin">
+    <input name="q" value="{{f.q}}" placeholder="Search name or description" aria-label="Search" maxlength="60">
+    <select name="cat" aria-label="Category"><option value="">All categories</option>{{#each cats}}<option value="{{name}}" {{#if sel}}selected{{/if}}>{{name}} ({{n}})</option>{{/each}}</select>
+    <input name="min" type="number" min="0" step="1" value="{{f.min}}" placeholder="Min RD$" aria-label="Minimum price">
+    <input name="max" type="number" min="0" step="1" value="{{f.max}}" placeholder="Max RD$" aria-label="Maximum price">
+    <select name="stock" aria-label="Stock">{{#each stockOpts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{l}}</option>{{/each}}</select>
+    <select name="sort" aria-label="Sort by">{{#each sortOpts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{l}}</option>{{/each}}</select>
+    <button class="btn sm">Filter</button> <a class="link" href="/admin">Reset</a>
+  </form>
+  {{#each products}}
+  <article class="panel admin-product-card">
+    <div class="admin-product-heading"><strong>{{name}}</strong><span class="muted">{{category}} · {{money price_cents}} · {{stock}} in stock</span></div>
+    {{#if gallery.length}}<div class="admin-existing-gallery">{{#each gallery}}<img src="{{this}}" alt="Current product photo" loading="lazy">{{/each}}</div>{{/if}}
+    <form method="post" action="/admin/products/{{id}}?_csrf={{../csrfToken}}" enctype="multipart/form-data" class="admin-product-form">
+      <label>Product name<input name="name" value="{{name}}" required maxlength="120"></label>
+      <label>Description<textarea name="description" required maxlength="255" rows="2">{{description}}</textarea></label>
+      <label>Category<select name="category">{{#each categoryOptions}}<option value="{{name}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+      <label>Or create a category<input name="new_category" placeholder="Leave blank to keep selected category"></label>
+      <div class="admin-inline-fields"><label>Price (RD$)<input name="price" type="number" step="0.01" min="0.01" value="{{price}}" required></label><label>Stock<input name="stock" type="number" min="0" value="{{stock}}" required></label><label>Emoji fallback<input name="emoji" value="{{emoji}}" maxlength="8"></label></div>
+      <label class="upload-field"><strong>Replace gallery photos (up to 4)</strong><input class="gallery-file-input" name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple data-max-files="4"><small>Choose up to four new photos. Leave empty to keep the current gallery.</small><span class="file-selection" aria-live="polite">Current photos will be kept</span><div class="image-preview-grid" data-preview></div></label>
+      <button class="btn sm">Save product</button>
     </form>
-    {{#if canDelete}}
-    <form method="post" action="/admin/categories/delete" class="cform">
-      <input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="name" value="{{name}}">
-      <label class="inline"><input type="checkbox" name="confirm" value="1" required> Move to General</label><button class="btn sm danger">Delete</button>
-    </form>
-    {{/if}}
-  </div>
-  {{/each}}
-  <p class="muted">Categories come from your products: add one by typing a new name on a product. Renaming to an existing name merges them. Deleting a category keeps its products and moves them to General.</p>
-</div>
+    <form method="post" action="/admin/products/{{id}}/delete" class="rform"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><label class="inline"><input type="checkbox" name="confirm" value="1" required> Delete this product</label><button class="btn sm danger">Delete</button></form>
+  </article>
+  {{else}}<p class="muted">No products match those filters.</p>{{/each}}
+</details>
 
-<h3>Recent orders</h3>
-{{#each orders}}
-<div class="panel">
-  <div class="line"><span class="grow">#{{id}} · {{email}} · {{date created_at}} {{#if refunded}}<span class="badge">Refunded</span>{{/if}}</span><strong>{{money total_cents}} <span class="muted">({{usd usd_cents}})</span></strong></div>
-  <div class="muted">Ship to: {{ship_name}}, {{ship_phone}} · {{ship_address}}, {{ship_city}}, {{ship_province}}</div>
-  <form method="post" action="/admin/orders/{{id}}" class="oform">
-    <input type="hidden" name="_csrf" value="{{../csrfToken}}">
-    <select name="fulfillment" aria-label="Status">{{#each opts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{l}}</option>{{/each}}</select>
-    <input type="date" name="eta" value="{{eta_date}}" aria-label="Estimated delivery">
-    <input name="carrier" value="{{carrier}}" maxlength="40" placeholder="Carrier (optional)">
-    <input name="tracking" value="{{tracking}}" maxlength="80" placeholder="Tracking number (optional)">
-    <input name="note" value="{{note}}" maxlength="200" placeholder="Note for the customer (optional)" class="wide">
-    <button class="btn sm">Update</button>
-  </form>
-  {{#if canRefund}}
-  <form method="post" action="/admin/orders/{{id}}/refund" class="rform">
-    <input type="hidden" name="_csrf" value="{{../csrfToken}}">
-    <label class="inline"><input type="checkbox" name="confirm" value="1" required> Refund this order in full via PayPal</label>
-    <button class="btn sm danger">Refund</button>
-  </form>
-  {{/if}}
-</div>
-{{else}}<p class="muted">No paid orders yet.</p>{{/each}}
+<details class="admin-section">
+  <summary><span>Categories</span><span class="muted">Organize products by type</span></summary>
+  <div class="panel">{{#each cats}}<div class="crow"><strong class="grow">{{name}} <span class="muted">· {{n}} products</span></strong><form method="post" action="/admin/categories/rename" class="cform"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="from" value="{{name}}"><input name="to" value="{{name}}" maxlength="40" required aria-label="New name for {{name}}"><button class="btn sm">Rename</button></form>{{#if canDelete}}<form method="post" action="/admin/categories/delete" class="cform"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><input type="hidden" name="name" value="{{name}}"><label class="inline"><input type="checkbox" name="confirm" value="1" required> Move products to General</label><button class="btn sm danger">Delete</button></form>{{/if}}</div>{{/each}}<p class="muted">Create categories while adding or editing products. Renaming to an existing category merges them. Deleting a category moves its products to General.</p></div>
+</details>
+
+<details class="admin-section">
+  <summary><span>Discount coupons</span><span class="muted">Create and manage promotions</span></summary>
+  <form method="post" action="/admin/coupons" class="panel pform"><input type="hidden" name="_csrf" value="{{csrfToken}}"><input name="code" placeholder="Code (e.g. WELCOME10)" maxlength="40" required><select name="discount_type"><option value="percent">Percent</option><option value="fixed">Fixed amount (RD$)</option></select><input type="number" name="discount_value" min="1" step="0.01" max="100" placeholder="Percent or RD$ amount" required><input type="number" name="usage_limit" min="1" placeholder="Usage limit (optional)"><input type="date" name="expires_at" aria-label="Expiration date"><button class="btn sm">Create coupon</button></form>
+  <div class="panel">{{#each coupons}}<div class="line"><span class="grow"><strong>{{code}}</strong> · {{discount_type}} {{discount_value}} · redeemed {{redeemed_count}}{{#unless active}} · inactive{{/unless}}</span><form method="post" action="/admin/coupons/{{id}}/toggle"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><button class="btn sm">{{#if active}}Deactivate{{else}}Activate{{/if}}</button></form></div>{{else}}<p class="muted">No coupons created.</p>{{/each}}</div>
+</details>
+
+<details class="admin-section">
+  <summary><span>Orders &amp; fulfillment</span><span class="muted">Update shipping and process refunds</span></summary>
+  {{#each orders}}<div class="panel"><div class="line"><span class="grow">#{{id}} · {{email}} · {{date created_at}} {{#if refunded}}<span class="badge">Refunded</span>{{/if}}</span><strong>{{money total_cents}} <span class="muted">({{usd usd_cents}})</span></strong></div><div class="muted">Ship to: {{ship_name}}, {{ship_phone}} · {{ship_address}}, {{ship_city}}, {{ship_province}}</div><form method="post" action="/admin/orders/{{id}}" class="oform"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><select name="fulfillment" aria-label="Status">{{#each opts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{l}}</option>{{/each}}</select><input type="date" name="eta" value="{{eta_date}}" aria-label="Estimated delivery"><input name="carrier" value="{{carrier}}" maxlength="40" placeholder="Carrier (optional)"><input name="tracking" value="{{tracking}}" maxlength="80" placeholder="Tracking number (optional)"><input name="note" value="{{note}}" maxlength="200" placeholder="Note for the customer (optional)" class="wide"><button class="btn sm">Update</button></form>{{#if canRefund}}<form method="post" action="/admin/orders/{{id}}/refund" class="rform"><input type="hidden" name="_csrf" value="{{../csrfToken}}"><label class="inline"><input type="checkbox" name="confirm" value="1" required> Refund this order in full via PayPal</label><button class="btn sm danger">Refund</button></form>{{/if}}</div>{{else}}<p class="muted">No paid orders yet.</p>{{/each}}
+</details>
+<script src="/js/admin-gallery-upload.js" defer></script>

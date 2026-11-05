@@ -24,3 +24,9 @@ test('language and theme preferences remain browser-persisted', () => {
   assert.match(preferences, /localStorage\.getItem\('northlight-theme'\)/);
   assert.match(preferences, /localStorage\.setItem\('northlight-theme', next\)/);
 });
+
+test('Spanish dictionary covers the redesigned admin workspace', () => {
+  for (const phrase of ['Store administration', 'Overview & performance', 'Product catalog', 'Product photos (up to 4)', 'Orders & fulfillment']) {
+    assert.ok(preferences.includes(`'${phrase}':`), `Missing admin Spanish translation: ${phrase}`);
+  }
+});

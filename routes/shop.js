@@ -39,6 +39,10 @@ r.get('/product/:id', async (req, res, next) => {
   try {
     const [[p]] = await db.query('SELECT * FROM products WHERE id=?', [+req.params.id]);
     if (!p) return next();
+    const [gallery] = await db.query('SELECT image_url FROM product_images WHERE product_id=? ORDER BY sort_order,id', [p.id]);
+    p.gallery = gallery.length ? gallery.map(x => x.image_url) : (p.image ? [p.image] : []);
+    p.mainImage = p.gallery[0] || null;
+    p.hasGallery = p.gallery.length > 0;
     res.render('product', { title: p.name, p, qtyOpts: Array.from({ length: Math.min(p.stock, 10) }, (_, i) => i + 1) });
   } catch (e) { next(e); }
 });
