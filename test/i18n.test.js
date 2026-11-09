@@ -26,7 +26,7 @@ test('language and theme preferences remain browser-persisted', () => {
 });
 
 test('Spanish dictionary covers the redesigned admin workspace', () => {
-  for (const phrase of ['Store administration', 'Overview & performance', 'Product catalog', 'Product photos (up to 4)', 'Orders & fulfillment']) {
+  for (const phrase of ['Store administration', 'Overview & performance', 'Product catalog', 'Product photos (up to 4)', 'Orders & fulfillment','Continue with Google','Continue with Facebook','Product name (Spanish)','Digital product','Digital download available after payment.']) {
     assert.ok(preferences.includes(`'${phrase}':`), `Missing admin Spanish translation: ${phrase}`);
   }
 });

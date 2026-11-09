@@ -1,5 +1,6 @@
 <div class="panel narrow"><h2>Log in</h2>
 {{#if error}}<p class="err">{{error}}</p>{{/if}}
+<div class="social-login"><a class="btn secondary" href="/auth/google">Continue with Google</a><a class="btn secondary" href="/auth/facebook">Continue with Facebook</a></div>
 <form method="post" action="/login">
   <input type="hidden" name="_csrf" value="{{csrfToken}}">
   <label>Email<input type="email" name="email" value="{{email}}" required autocomplete="email"></label>

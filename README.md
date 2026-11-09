@@ -45,3 +45,22 @@ For an existing hosted database, run `migrate-v5-product-gallery.sql` once befor
 The admin page is now organized into collapsible sections for overview, product catalog, categories, coupons, and order fulfillment. Product create/edit forms accept up to four simultaneous JPG/PNG/WebP uploads (2 MB each), show local previews and a selected-file count, and preserve existing photos when an edit is submitted without new files. Existing categories are selectable; a new category can be entered in the adjacent field.
 
 On Windows, select multiple photos in the file picker with Ctrl-click or Shift-click. The browser file input must show all selected filenames before submitting.
+
+
+## Social login, digital payments, and bilingual catalog (migration v6)
+
+1. Back up the database, then apply `migrate-v6-social-digital-i18n.sql` once to the same MySQL/TiDB database used by the app.
+2. Configure Google OAuth credentials with callback `https://YOUR_DOMAIN/auth/google/callback` and set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+3. Configure a Facebook Login app with callback `https://YOUR_DOMAIN/auth/facebook/callback` and set `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET`. Facebook must grant the `email` permission.
+4. Configure Lemon Squeezy API key, Store ID, and webhook signing secret. Set the webhook URL to `https://YOUR_DOMAIN/webhooks/lemonsqueezy` and subscribe to `order_created`.
+5. In the admin product editor, select **Digital product**, set its numeric Lemon Squeezy variant ID, and provide an HTTPS download URL. Configure that Lemon Squeezy variant price to match the site's USD amount shown for the digital checkout (the order webhook validates the provider subtotal against the saved USD amount). Use a private object-storage URL with an expiry/signature where possible; do not use a public link for paid files.
+6. Physical products continue to use PayPal. Digital products use Lemon Squeezy. A cart must contain one digital item only for Lemon Squeezy checkout; physical and digital products must be checked out separately. This avoids unsupported mixed-provider carts.
+7. Add Spanish product names, descriptions, and categories in the Spanish fields. The storefront selects these fields when the language cookie is `es`; existing English data is retained as the fallback when a Spanish translation has not been entered.
+
+Lemon Squeezy is not used for physical goods. Refunds for Lemon Squeezy purchases must currently be handled in the Lemon Squeezy dashboard; the existing admin refund action remains PayPal-only.
+
+The webhook verifies the `X-Signature` HMAC over the raw body and only marks an order paid after matching the configured variant and the provider's USD subtotal. Test with a Lemon Squeezy test-mode store and webhook before enabling live payments. Do not mark orders paid from the browser redirect.
+
+### Required environment variables
+
+See `.env.example` for Google, Facebook, and Lemon Squeezy variables. Never commit `.env`, API keys, OAuth secrets, or webhook signing secrets.

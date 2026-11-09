@@ -17,7 +17,13 @@
   <summary><span>Product catalog</span><span class="muted">Add, edit, categorize and manage up to 4 photos per product</span></summary>
   <h3>Add a product</h3>
   <form method="post" action="/admin/products?_csrf={{csrfToken}}" enctype="multipart/form-data" class="panel admin-product-form">
-    <label>Product name<input name="name" placeholder="e.g. Hiking backpack" required maxlength="120"></label>
+    <label>Product name (English)<input name="name" placeholder="e.g. Hiking backpack" required maxlength="120"></label>
+    <label>Product name (Spanish)<input name="name_es" placeholder="Ej. mochila de senderismo" maxlength="120"></label>
+    <label>Description (Spanish)<textarea name="description_es" maxlength="255" rows="2" placeholder="Describe el producto en español"></textarea></label>
+    <label>Category (Spanish)<input name="category_es" maxlength="40" placeholder="Ej. Ropa"></label>
+    <label>Product type<select name="product_type"><option value="physical">Physical product</option><option value="digital">Digital product</option></select></label>
+    <label>Lemon Squeezy variant ID (digital only)<input name="lemonsqueezy_variant_id" maxlength="40" inputmode="numeric"></label>
+    <label>Digital download URL (digital only)<input name="digital_file_url" type="url" maxlength="1000" placeholder="https://..."></label>
     <label>Description<textarea name="description" placeholder="Describe the product and its key features" required maxlength="255" rows="3"></textarea></label>
     <label>Category<select name="category">{{#each categoryOptions}}<option value="{{name}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
     <label>Or create a category<input name="new_category" placeholder="e.g. Backpacks"></label>
@@ -41,7 +47,13 @@
     <div class="admin-product-heading"><strong>{{name}}</strong><span class="muted">{{category}} · {{money price_cents}} · {{stock}} in stock</span></div>
     {{#if gallery.length}}<div class="admin-existing-gallery">{{#each gallery}}<img src="{{this}}" alt="Current product photo" loading="lazy">{{/each}}</div>{{/if}}
     <form method="post" action="/admin/products/{{id}}?_csrf={{../csrfToken}}" enctype="multipart/form-data" class="admin-product-form">
-      <label>Product name<input name="name" value="{{name}}" required maxlength="120"></label>
+      <label>Product name (English)<input name="name" value="{{name}}" required maxlength="120"></label>
+      <label>Product name (Spanish)<input name="name_es" value="{{name_es}}" maxlength="120"></label>
+      <label>Description (Spanish)<textarea name="description_es" maxlength="255" rows="2">{{description_es}}</textarea></label>
+      <label>Category (Spanish)<input name="category_es" value="{{category_es}}" maxlength="40"></label>
+      <label>Product type<select name="product_type"><option value="physical" {{#if isPhysical}}selected{{/if}}>Physical product</option><option value="digital" {{#if isDigital}}selected{{/if}}>Digital product</option></select></label>
+      <label>Lemon Squeezy variant ID<input name="lemonsqueezy_variant_id" value="{{lemonsqueezy_variant_id}}" maxlength="40"></label>
+      <label>Digital download URL<input name="digital_file_url" type="url" value="{{digital_file_url}}" maxlength="1000"></label>
       <label>Description<textarea name="description" required maxlength="255" rows="2">{{description}}</textarea></label>
       <label>Category<select name="category">{{#each categoryOptions}}<option value="{{name}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
       <label>Or create a category<input name="new_category" placeholder="Leave blank to keep selected category"></label>

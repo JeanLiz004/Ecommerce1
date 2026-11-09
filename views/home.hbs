@@ -10,7 +10,7 @@
   {{#if f.cat}}<input type="hidden" name="cat" value="{{f.cat}}">{{/if}}
   <button class="btn sm">Apply</button>
 </form>
-<div class="chips"><a class="chip {{#unless f.cat}}on{{/unless}}" href="/">All</a>{{#each cats}}<a class="chip {{#if on}}on{{/if}}" href="/?cat={{enc name}}">{{name}}</a>{{/each}}</div>
+<div class="chips"><a class="chip {{#unless f.cat}}on{{/unless}}" href="/">All</a>{{#each cats}}<a class="chip {{#if on}}on{{/if}}" href="/?cat={{enc value}}">{{name}}</a>{{/each}}</div>
 <section class="grid">
   {{#each products}}
   <article class="card">

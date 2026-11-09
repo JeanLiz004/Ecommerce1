@@ -23,6 +23,47 @@ app.use(helmet({ referrerPolicy: { policy: 'strict-origin-when-cross-origin' }, 
   styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'], fontSrc: ['https://fonts.gstatic.com'],
   imgSrc: ["'self'", 'data:', 'https://*.paypalobjects.com'], formAction: ["'self'", 'https://*.paypal.com']
 }}}));
+
+// Lemon Squeezy webhooks require the exact raw request bytes for signature verification.
+app.post('/webhooks/lemonsqueezy', express.raw({ type: 'application/json', limit: '100kb' }), async (req,res) => {
+  try {
+    const secret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET || '';
+    const signature = String(req.get('X-Signature') || '');
+    if (!secret || !Buffer.isBuffer(req.body) || !signature) return res.sendStatus(400);
+    const expected = crypto.createHmac('sha256', secret).update(req.body).digest('hex');
+    const a=Buffer.from(signature,'hex'), b=Buffer.from(expected,'hex');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a,b)) return res.sendStatus(401);
+    const event=JSON.parse(req.body.toString('utf8'));
+    if (event?.meta?.event_name !== 'order_created') return res.sendStatus(200);
+    const attrs=event.data?.attributes || {};
+    if (String(attrs.status || '').toLowerCase() !== 'paid') return res.sendStatus(200);
+    const orderId=Number(event.meta?.custom_data?.order_id);
+    if (!Number.isSafeInteger(orderId) || orderId < 1) return res.sendStatus(400);
+    const db=require('./config/db');
+    const [[order]]=await db.query(`SELECT o.*, p.lemonsqueezy_variant_id, p.id AS product_id
+      FROM orders o JOIN order_items i ON i.order_id=o.id JOIN products p ON p.id=i.product_id
+      WHERE o.id=? AND o.payment_provider='lemonsqueezy'`,[orderId]);
+    if (!order) return res.sendStatus(404);
+    const variant=String(attrs.first_order_item?.variant_id || attrs.first_order_item?.variant?.id || '');
+    const total=Number(attrs.subtotal ?? attrs.total);
+    const currency=String(attrs.currency || '').toUpperCase();
+    if (variant !== String(order.lemonsqueezy_variant_id) || currency !== 'USD' || total !== Number(order.usd_cents)) return res.sendStatus(400);
+    const [updated]=await db.query(`UPDATE orders SET status='paid', fulfillment='delivered', lemonsqueezy_order_id=?, paid_at=NOW()
+      WHERE id=? AND status='pending'`,[String(event.data.id),orderId]);
+    if (updated.affectedRows) {
+      await db.query('UPDATE products p JOIN order_items i ON i.product_id=p.id SET p.stock=GREATEST(p.stock-i.qty,0) WHERE i.order_id=?',[orderId]);
+      if (order.coupon_id) {
+        await db.query('INSERT IGNORE INTO coupon_redemptions (coupon_id,user_id,order_id) VALUES (?,?,?)',[order.coupon_id,order.user_id,orderId]);
+        await db.query('UPDATE coupons SET redeemed_count=redeemed_count+1 WHERE id=?',[order.coupon_id]);
+        await db.query('DELETE FROM user_coupons WHERE user_id=?',[order.user_id]);
+      }
+      await db.query('INSERT INTO order_tracking_events (order_id,status,note) VALUES (?,?,?)',[orderId,'delivered','Digital payment confirmed.']);
+      await db.query('DELETE FROM cart_items WHERE user_id=? AND product_id=?',[order.user_id,order.product_id]);
+    }
+    return res.sendStatus(200);
+  } catch (e) { console.error('Lemon Squeezy webhook failed:',e.message); return res.sendStatus(500); }
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 app.use(express.json({ limit: '10kb' }));

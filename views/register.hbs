@@ -1,5 +1,6 @@
 <div class="panel narrow"><h2>Create your account</h2>
 {{#if error}}<p class="err">{{error}}</p>{{/if}}
+<div class="social-login"><a class="btn secondary" href="/auth/google">Sign up with Google</a><a class="btn secondary" href="/auth/facebook">Sign up with Facebook</a></div>
 <form method="post" action="/register">
   <input type="hidden" name="_csrf" value="{{csrfToken}}">
   <label>Name<input name="name" value="{{name}}" required maxlength="80" autocomplete="name"></label>

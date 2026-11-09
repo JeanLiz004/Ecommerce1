@@ -50,10 +50,22 @@ const removeImage = url => {
 };
 const clean = b => ({
   name: String(b.name || '').trim().slice(0, 120), description: String(b.description || '').trim().slice(0, 255),
+  name_es: String(b.name_es || '').trim().slice(0,120) || null, description_es: String(b.description_es || '').trim().slice(0,255) || null,
+  category_es: String(b.category_es || '').trim().slice(0,40) || null,
+  product_type: b.product_type === 'digital' ? 'digital' : 'physical',
+  lemonsqueezy_variant_id: String(b.lemonsqueezy_variant_id || '').trim().slice(0,40) || null,
+  digital_file_url: String(b.digital_file_url || '').trim().slice(0,1000) || null,
   emoji: String(b.emoji || '📦').trim().slice(0, 8), category: String(b.new_category || b.category || '').trim().slice(0, 40) || 'General',
   price: Math.round(parseFloat(b.price) * 100), stock: parseInt(b.stock, 10)
 });
-const bad = p => !p.name || !p.description || !(p.price > 0) || !(p.stock >= 0);
+const bad = p => {
+  if (!p.name || !p.description || !(p.price > 0) || !(p.stock >= 0)) return true;
+  if (p.product_type === 'digital') {
+    if (!/^\d+$/.test(p.lemonsqueezy_variant_id || '')) return true;
+    try { if (new URL(p.digital_file_url).protocol !== 'https:') return true; } catch { return true; }
+  }
+  return false;
+};
 
 r.get('/', async (req, res, next) => {
   try {
@@ -65,7 +77,7 @@ r.get('/', async (req, res, next) => {
       const [galleryRows] = await db.query('SELECT product_id, image_url FROM product_images WHERE product_id IN (?) ORDER BY sort_order, id', [products.map(x => x.id)]);
       const galleryByProduct = new Map();
       for (const row of galleryRows) { if (!galleryByProduct.has(row.product_id)) galleryByProduct.set(row.product_id, []); galleryByProduct.get(row.product_id).push(row.image_url); }
-      for (const product of products) { product.gallery = galleryByProduct.get(product.id) || (product.image ? [product.image] : []); product.categoryOptions = (cats.some(c => c.name === 'General') ? cats : [{ name: 'General' }, ...cats]).map(c => ({ name: c.name, selected: c.name === product.category })); }
+      for (const product of products) { product.isDigital = product.product_type === 'digital'; product.isPhysical = !product.isDigital; product.gallery = galleryByProduct.get(product.id) || (product.image ? [product.image] : []); product.categoryOptions = (cats.some(c => c.name === 'General') ? cats : [{ name: 'General' }, ...cats]).map(c => ({ name: c.name, selected: c.name === product.category })); }
     }
     const [orders] = await db.query('SELECT o.*, u.email FROM orders o JOIN users u ON u.id=o.user_id WHERE o.status IN ("paid","refunded") ORDER BY o.id DESC LIMIT 25');
     for (const o of orders) {
@@ -91,7 +103,8 @@ r.post('/products', withUpload, async (req, res, next) => {
     if (bad(p)) return res.redirect('/admin?error=1');
     const imgs = await saveGallery(req.files);
     if (imgs === false) return res.redirect('/admin?error=1');
-    const [result] = await db.query('INSERT INTO products (name,description,price_cents,emoji,stock,category,image) VALUES (?,?,?,?,?,?,?)', [p.name, p.description, p.price, p.emoji, p.stock, p.category, imgs[0] || null]);
+    const [result] = await db.query('INSERT INTO products (name,description,price_cents,emoji,stock,category,image,name_es,description_es,category_es,product_type,lemonsqueezy_variant_id,digital_file_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      [p.name,p.description,p.price,p.emoji,p.stock,p.category,imgs[0]||null,p.name_es,p.description_es,p.category_es,p.product_type,p.lemonsqueezy_variant_id,p.digital_file_url]);
     if (imgs.length) await replaceGallery(result.insertId, imgs);
     res.redirect('/admin');
   } catch (e) { next(e); }
@@ -102,7 +115,8 @@ r.post('/products/:id', withUpload, async (req, res, next) => {
     if (bad(p)) return res.redirect('/admin?error=1');
     const imgs = await saveGallery(req.files);
     if (imgs === false) return res.redirect('/admin?error=1');
-    await db.query('UPDATE products SET name=?,description=?,price_cents=?,emoji=?,stock=?,category=? WHERE id=?', [p.name, p.description, p.price, p.emoji, p.stock, p.category, +req.params.id]);
+    await db.query('UPDATE products SET name=?,description=?,price_cents=?,emoji=?,stock=?,category=?,name_es=?,description_es=?,category_es=?,product_type=?,lemonsqueezy_variant_id=?,digital_file_url=? WHERE id=?',
+      [p.name,p.description,p.price,p.emoji,p.stock,p.category,p.name_es,p.description_es,p.category_es,p.product_type,p.lemonsqueezy_variant_id,p.digital_file_url,+req.params.id]);
     if (imgs.length) await replaceGallery(+req.params.id, imgs);
     res.redirect('/admin');
   } catch (e) { next(e); }

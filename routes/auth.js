@@ -109,4 +109,93 @@ r.post('/reset/:token', limiter, async (req, res, next) => {
       : { title: 'Link expired', msg: 'This reset link is invalid or has expired.', link: '/forgot', linkText: 'Request a new one' });
   } catch (e) { next(e); }
 });
+
+
+// OAuth 2.0 sign-in (Google OpenID Connect and Facebook Login).
+const oauthCookie = (res, name, value) => res.cookie(name, value, {
+  httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 10 * 60 * 1000, path: '/'
+});
+const clearOauth = (res, name) => res.clearCookie(name, { path: '/' });
+function issueLogin(res, user) {
+  const token = jwt.sign({ name: user.name, admin: !!user.is_admin }, process.env.JWT_SECRET,
+    { subject: String(user.id), expiresIn: '2h', algorithm: 'HS256' });
+  res.cookie('token', token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 2 * 3600 * 1000 });
+}
+async function socialLogin(provider, providerId, profile) {
+  const [linked] = await db.query('SELECT u.* FROM social_accounts s JOIN users u ON u.id=s.user_id WHERE s.provider=? AND s.provider_user_id=?', [provider, providerId]);
+  if (linked.length) return linked[0];
+  const email = String(profile.email || '').trim().toLowerCase();
+  if (!email || !profile.emailVerified) throw new Error('The provider did not return a verified email address.');
+  const [[existing]] = await db.query('SELECT * FROM users WHERE email=?', [email]);
+  let user = existing;
+  if (user) {
+    if (!user.verified) throw new Error('Verify this email address before linking a social account.');
+    await db.query('INSERT INTO social_accounts (user_id,provider,provider_user_id) VALUES (?,?,?)', [user.id, provider, providerId]);
+  } else {
+    const password = await bcrypt.hash(crypto.randomBytes(48).toString('hex'), 12);
+    const [created] = await db.query('INSERT INTO users (name,email,password_hash,verified) VALUES (?,?,?,1)',
+      [String(profile.name || email.split('@')[0]).slice(0,80), email, password]);
+    user = { id: created.insertId, name: String(profile.name || email.split('@')[0]).slice(0,80), email, is_admin: 0 };
+    await db.query('INSERT INTO social_accounts (user_id,provider,provider_user_id) VALUES (?,?,?)', [user.id, provider, providerId]);
+  }
+  return user;
+}
+function oauthStart(provider, authorizeUrl, clientId, scope, extra = {}) {
+  return (req, res) => {
+    if (!clientId) return res.status(503).render('message', { title: 'Sign-in unavailable', msg: `${provider} sign-in is not configured yet.` });
+    const state = crypto.randomBytes(24).toString('hex');
+    oauthCookie(res, `oauth_${provider}_state`, state);
+    const url = new URL(authorizeUrl);
+    Object.entries({ client_id: clientId, redirect_uri: `${process.env.BASE_URL}/auth/${provider}/callback`,
+      response_type: 'code', scope, state, ...extra }).forEach(([k,v]) => url.searchParams.set(k, v));
+    res.redirect(url.toString());
+  };
+}
+r.get('/auth/google', oauthStart('google', 'https://accounts.google.com/o/oauth2/v2/auth',
+  process.env.GOOGLE_CLIENT_ID, 'openid email profile', { access_type: 'online' }));
+r.get('/auth/facebook', oauthStart('facebook', 'https://www.facebook.com/v26.0/dialog/oauth',
+  process.env.FACEBOOK_APP_ID, 'email,public_profile'));
+async function oauthCallback(provider, req, res) {
+  const cookieName = `oauth_${provider}_state`, state = String(req.query.state || '');
+  const expected = String(req.cookies[cookieName] || '');
+  clearOauth(res, cookieName);
+  if (!state || !expected || state.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(state), Buffer.from(expected)) || !req.query.code)
+    throw new Error('The social sign-in request expired. Please try again.');
+  const redirectUri = `${process.env.BASE_URL}/auth/${provider}/callback`;
+  const body = new URLSearchParams({ code: String(req.query.code), redirect_uri: redirectUri,
+    grant_type: 'authorization_code', client_id: provider === 'google' ? process.env.GOOGLE_CLIENT_ID : process.env.FACEBOOK_APP_ID,
+    client_secret: provider === 'google' ? process.env.GOOGLE_CLIENT_SECRET : process.env.FACEBOOK_APP_SECRET });
+  const tokenUrl = provider === 'google' ? 'https://oauth2.googleapis.com/token' : 'https://graph.facebook.com/v26.0/oauth/access_token';
+  const tokenRes = provider === 'google'
+    ? await fetch(tokenUrl, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body })
+    : await fetch(tokenUrl + '?' + body.toString());
+  const tokenData = await tokenRes.json();
+  if (!tokenRes.ok || !tokenData.access_token) throw new Error('Could not verify the social sign-in with the provider.');
+  let profile;
+  if (provider === 'google') {
+    const verify = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tokenData.id_token || ''));
+    const claims = await verify.json();
+    if (!verify.ok || claims.aud !== process.env.GOOGLE_CLIENT_ID || claims.email_verified !== 'true')
+      throw new Error('Google did not return a verified account.');
+    profile = { id: claims.sub, email: claims.email, emailVerified: true, name: claims.name };
+  } else {
+    const appSecretProof = crypto.createHmac('sha256', process.env.FACEBOOK_APP_SECRET).update(tokenData.access_token).digest('hex');
+    const meUrl = new URL('https://graph.facebook.com/me');
+    meUrl.search = new URLSearchParams({ fields: 'id,name,email', access_token: tokenData.access_token, appsecret_proof: appSecretProof });
+    const meRes = await fetch(meUrl), me = await meRes.json();
+    if (!meRes.ok || !me.id || !me.email) throw new Error('Facebook did not provide an email address for this account.');
+    // Facebook's email permission is accepted only when returned by the authenticated Graph API.
+    profile = { id: me.id, email: me.email, emailVerified: true, name: me.name };
+  }
+  const user = await socialLogin(provider, profile.id, profile);
+  issueLogin(res, user);
+  res.redirect('/');
+}
+for (const provider of ['google','facebook']) {
+  r.get(`/auth/${provider}/callback`, async (req,res) => {
+    try { await oauthCallback(provider, req, res); }
+    catch (e) { console.error(`${provider} OAuth failed:`, e.message); res.status(401).render('login', { title: 'Log in', error: 'Social sign-in could not be completed. Please try again.' }); }
+  });
+}
+
 module.exports = r;

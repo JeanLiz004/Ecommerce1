@@ -2,6 +2,7 @@
 {{#if (eq couponMessage "applied")}}<p class="ok">Coupon applied.</p>{{/if}}{{#if (eq couponMessage "invalid")}}<p class="err">This coupon is invalid or expired.</p>{{/if}}{{#if (eq couponMessage "used")}}<p class="err">This coupon has already been used.</p>{{/if}}
 {{#if items.length}}
 {{#if short}}<p class="err">Some items have less stock than the quantity in your cart. Adjust them to continue.</p>{{/if}}
+{{#if paymentSplit}}<p class="err">Physical and digital products must be checked out separately. Remove one type of product and try again.</p>{{/if}}
 <div class="panel">
   {{#each items}}
   <div class="line">
@@ -24,7 +25,10 @@
 <p class="muted">PayPal can't charge in pesos, so you'll pay <strong>{{usd usd}}</strong> (at RD$ {{rate rate}} per US$1).</p>
 <form method="post" action="/coupon/apply" class="line"><input type="hidden" name="_csrf" value="{{csrfToken}}"><input name="code" placeholder="Discount code" maxlength="40" required><button class="btn sm">Apply coupon</button></form>
 {{#if coupon}}<form method="post" action="/coupon/remove"><input type="hidden" name="_csrf" value="{{csrfToken}}"><button class="link">Remove coupon</button></form>{{/if}}
-{{#if short}}<p class="muted">Fix the quantities above to continue.</p>{{else}}<a class="btn" href="/checkout">Continue to payment</a>{{/if}}
+{{#if short}}<p class="muted">Fix the quantities above to continue.</p>{{else}}
+  {{#if hasPhysical}}<a class="btn" href="/checkout">Continue to physical-product checkout (PayPal)</a>{{/if}}
+  {{#if digitalCheckoutReady}}<form method="post" action="/checkout/lemonsqueezy"><input type="hidden" name="_csrf" value="{{csrfToken}}"><button class="btn">Pay for digital product (Lemon Squeezy)</button></form>{{else}}{{#if hasDigital}}<p class="muted">For digital checkout, keep one digital product in your cart at a time and remove physical products first.</p>{{/if}}{{/if}}
+{{/if}}
 {{else}}
 <p class="muted">Your cart is empty. <a href="/">Browse the shop</a>.</p>
 {{/if}}

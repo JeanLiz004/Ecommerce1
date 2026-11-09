@@ -9,7 +9,7 @@
   {{#if trackingEvents.length}}<h3>Tracking updates</h3><ul class="tracking-events">{{#each trackingEvents}}<li><strong>{{status}}</strong> — {{note}} <span class="muted">{{date created_at}}</span></li>{{/each}}</ul>{{/if}}
 </div>
 <div class="panel">
-  {{#each items}}<div class="line"><span class="grow">{{name}} × {{qty}}</span><span>{{line price_cents qty}}</span></div>{{/each}}
+  {{#each items}}<div class="line"><span class="grow">{{name}} × {{qty}}{{#if downloadUrl}} · <a href="{{downloadUrl}}">Download</a>{{/if}}</span><span>{{line price_cents qty}}</span></div>{{/each}}
   <div class="line total"><span class="grow">Total</span><strong>{{money o.total_cents}}</strong></div>
   <div class="line muted"><span class="grow">Paid via PayPal</span><span>{{usd o.usd_cents}}</span></div>
   <div class="line muted"><span class="grow">Delivering to</span><span>{{o.ship_name}}, {{o.ship_address}}, {{o.ship_city}}, {{o.ship_province}}</span></div>
