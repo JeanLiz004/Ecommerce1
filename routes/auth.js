@@ -152,7 +152,7 @@ function oauthStart(provider, authorizeUrl, clientId, scope, extra = {}) {
   };
 }
 r.get('/auth/google', oauthStart('google', 'https://accounts.google.com/o/oauth2/v2/auth',
-  process.env.GOOGLE_CLIENT_ID, 'openid email profile', { access_type: 'online' }));
+  process.env.GOOGLE_CLIENT_ID, 'openid email profile', { access_type: 'online', prompt: 'select_account' }));
 r.get('/auth/facebook', oauthStart('facebook', 'https://www.facebook.com/v26.0/dialog/oauth',
   process.env.FACEBOOK_APP_ID, 'email,public_profile'));
 async function oauthCallback(provider, req, res) {
