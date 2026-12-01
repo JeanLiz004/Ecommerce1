@@ -1,18 +1,54 @@
 <h1>Store administration</h1>
 <p class="muted">Manage inventory, organize your catalog, review sales and fulfill orders from one workspace.</p>
-{{#if error}}<p class="err">{{#if (eq error "refund")}}PayPal did not accept the refund. The reason is in the server log.{{else}}Something was not accepted. Check the fields, image format and confirmation boxes.{{/if}}</p>{{/if}}
+{{#if imported}}<p class="success">Imported {{imported}} products successfully.</p>{{/if}}
+{{#if error}}<p class="err">{{#if (eq error "refund")}}PayPal did not accept the refund. The reason is in the server log.{{else if (eq error "import_file")}}The spreadsheet could not be read. Upload a valid .xlsx file under 2 MB.{{else if (eq error "import_headers")}}The spreadsheet must include name, description, price and stock columns. Download the template to get the correct format.{{else if (eq error "import_limit")}}Import is limited to 500 product rows per file.{{else if (eq error "import_expired")}}The import preview expired. Upload the spreadsheet again.{{else if (eq error "import_duplicate")}}The import was not completed because a duplicate product exists. Review your catalog and try again.{{else}}Something was not accepted. Check the fields, image format and confirmation boxes.{{/if}}</p>{{/if}}
 
 <details class="admin-section" open>
   <summary><span>Overview &amp; performance</span><span class="muted">Sales, revenue and stock alerts</span></summary>
+  <form class="filters report-filters" method="get" action="/admin">
+    <label>From<input type="date" name="from" value="{{range.from}}" required></label>
+    <label>To<input type="date" name="to" value="{{range.to}}" required></label>
+    <button class="btn sm">Apply date range</button>
+    <a class="link" href="/admin">Last 30 days</a>
+  </form>
+  <p class="muted">Paid orders from {{range.from}} through {{range.to}}. Refunded orders are excluded from revenue.</p>
   <section class="admin-grid">
     <div class="panel"><span class="muted">Paid orders</span><strong class="admin-metric">{{analytics.paid_orders}}</strong></div>
     <div class="panel"><span class="muted">Gross revenue</span><strong class="admin-metric">{{money analytics.revenue_cents}}</strong></div>
     <div class="panel"><span class="muted">Average order</span><strong class="admin-metric">{{money analytics.average_order_cents}}</strong></div>
+    <div class="panel"><span class="muted">Customers who purchased</span><strong class="admin-metric">{{customerStats.customers}}</strong><small class="muted">{{customerStats.returning_customers}} returning</small></div>
     <div class="panel"><span class="muted">Products with stock ≤ 5</span><strong class="admin-metric">{{lowStock}}</strong></div>
   </section>
-  <div class="panel"><h3>Best sellers</h3>{{#each bestSellers}}<div class="line"><span class="grow">{{name}}</span><strong>{{qty}} sold</strong></div>{{else}}<p class="muted">No completed sales yet.</p>{{/each}}</div>
+  <div class="report-columns">
+    <div class="panel"><h3>Daily sales trend</h3>
+      {{#each salesTrend}}<div class="report-bar-row"><span>{{dayLabel}}</span><div class="report-bar-track"><div class="report-bar" style="width:{{barWidth}}%"></div></div><strong>{{money revenue_cents}}</strong><small>{{orders_count}} orders</small></div>{{else}}<p class="muted">No paid sales in this period.</p>{{/each}}
+    </div>
+    <div class="panel"><h3>Top-selling products</h3>
+      {{#each bestSellers}}<div class="line"><span class="grow">{{name}}</span><strong>{{qty}} sold</strong></div>{{else}}<p class="muted">No completed sales in this period.</p>{{/each}}
+      <h3>Sales by category</h3>
+      {{#each categorySales}}<div class="line"><span class="grow">{{category}}</span><strong>{{money sales_cents}}</strong></div>{{else}}<p class="muted">No category sales in this period.</p>{{/each}}
+      <h3>Payment methods</h3>
+      {{#each paymentBreakdown}}<div class="line"><span class="grow">{{payment_provider}}</span><strong>{{orders_count}} orders</strong></div>{{else}}<p class="muted">No payments in this period.</p>{{/each}}
+    </div>
+  </div>
 </details>
 
+<details class="admin-section">
+  <summary><span>Reports &amp; Excel tools</span><span class="muted">Export reports and safely import products</span></summary>
+  <div class="report-downloads">
+    <a class="btn sm" href="/admin/reports/sales.xlsx?from={{range.from}}&amp;to={{range.to}}">Download sales report (.xlsx)</a>
+    <a class="btn sm" href="/admin/reports/orders.xlsx?from={{range.from}}&amp;to={{range.to}}">Download orders (.xlsx)</a>
+    <a class="btn sm" href="/admin/reports/customers.xlsx?from={{range.from}}&amp;to={{range.to}}">Download customers (.xlsx)</a>
+    <a class="btn sm" href="/admin/reports/products.xlsx">Export products (.xlsx)</a>
+    <a class="btn sm" href="/admin/reports/inventory.xlsx">Export inventory (.xlsx)</a>
+    <a class="link" href="/admin/products/import-template.xlsx">Download product import template</a>
+  </div>
+  <form method="post" action="/admin/products/import?_csrf={{csrfToken}}" enctype="multipart/form-data" class="panel spreadsheet-import">
+    <label><strong>Import products from Excel</strong><input type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
+    <p class="muted">Upload .xlsx files up to 2 MB, with up to 500 product rows. The import validates prices, stock, digital-product URLs and duplicates. You will review the preview before confirming.</p>
+    <button class="btn sm">Upload and preview</button>
+  </form>
+</details>
 <details class="admin-section" open>
   <summary><span>Product catalog</span><span class="muted">Add, edit, categorize and manage up to 4 photos per product</span></summary>
   <h3>Add a product</h3>

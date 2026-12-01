@@ -64,3 +64,18 @@ The webhook verifies the `X-Signature` HMAC over the raw body and only marks an 
 ### Required environment variables
 
 See `.env.example` for Google, Facebook, and Lemon Squeezy variables. Never commit `.env`, API keys, OAuth secrets, or webhook signing secrets.
+
+## Admin analytics and Excel reports
+
+The Admin overview supports a custom date range (default: the last 30 days) and shows paid revenue, paid order count, average order value, purchasing and returning customers, daily sales, best-selling products, category sales, payment-provider totals, and low-stock count. Refunded orders are excluded from paid revenue.
+
+The Reports & Excel tools section exports real `.xlsx` workbooks for daily sales, orders, customers, products, and inventory. The product import template can be downloaded from the same section. Product imports accept `.xlsx` files up to 2 MB and 500 rows. Required columns are `name`, `description`, `price`, and `stock`; optional columns include category, emoji, Spanish translations, product type, and digital-product fields. Imports are validated and previewed first; only valid rows are inserted after the admin explicitly confirms. Existing products are not overwritten. Digital product rows require a numeric Lemon Squeezy variant ID and an HTTPS download URL.
+
+No extra npm package is required for workbook creation or parsing. The XLSX reader limits compressed file size, expanded size, entry count, and row count; exports use inline text cells to avoid spreadsheet formula injection.
+
+## Dominican Republic payment gateway evaluation
+
+dLocal Go currently lists the Dominican Republic among supported merchant countries and offers an API-integrated hosted checkout. A merchant account must still be approved and its onboarding completed. Obtain sandbox API credentials from the dLocal Go dashboard, then test payment creation, notifications/webhooks, refunds, and settlement before enabling production. Do not add the account's API key or secret to source control. The current Northlight Shop checkout remains PayPal-based for physical products; dLocal Go is not yet wired into the payment flow and must not be presented as active until the integration and webhook verification are completed.
+
+
+**Digital payment provider note (November 2026):** The existing Lemon Squeezy integration is only appropriate for a merchant with an already-active store. Lemon Squeezy stopped accepting new store registrations on November 16, 2026 and announced that payment processing ends March 31, 2027. Do not base a new digital-product launch on a new Lemon Squeezy account. Evaluate dLocal Go or another provider for new payment processing.

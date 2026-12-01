@@ -1,0 +1,27 @@
+<h1>Review product import</h1>
+<p class="muted">No database changes have been made yet. Review the valid rows and errors before confirming.</p>
+{{#if error}}<p class="err">{{error}}</p>{{/if}}
+<section class="admin-section">
+  <h2>Ready to import ({{validRows.length}})</h2>
+  {{#if validRows.length}}
+    <div class="table-scroll"><table class="report-table"><thead><tr><th>Excel row</th><th>Name</th><th>Category</th><th>Type</th><th>Price (RD$)</th><th>Stock</th></tr></thead><tbody>
+    {{#each validRows}}<tr><td>{{line}}</td><td>{{name}}</td><td>{{category}}</td><td>{{product_type}}</td><td>{{price}}</td><td>{{stock}}</td></tr>{{/each}}
+    </tbody></table></div>
+  {{else}}<p class="muted">There are no valid rows to import.</p>{{/if}}
+</section>
+{{#if invalidRows.length}}
+<section class="admin-section">
+  <h2>Rows needing correction ({{invalidRows.length}})</h2>
+  <div class="table-scroll"><table class="report-table"><thead><tr><th>Excel row</th><th>Product</th><th>Issue</th></tr></thead><tbody>
+  {{#each invalidRows}}<tr><td>{{line}}</td><td>{{name}}</td><td>{{problems}}</td></tr>{{/each}}
+  </tbody></table></div>
+  <p class="muted">Only valid rows will be imported if you confirm. Fix the other rows in Excel and upload them in a separate import.</p>
+</section>
+{{/if}}
+{{#if token}}
+<form method="post" action="/admin/products/import/confirm" class="panel pform">
+  <input type="hidden" name="_csrf" value="{{csrfToken}}"><input type="hidden" name="import_token" value="{{token}}">
+  <button class="btn" type="submit">Confirm import of {{validRows.length}} products</button>
+  <a class="link" href="/admin">Cancel</a>
+</form>
+{{/if}}
